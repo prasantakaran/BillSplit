@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/exceptions/data_exception.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../home/presentation/widgets/dashboard_message.dart';
@@ -10,6 +12,7 @@ import '../../domain/models/member_balance.dart';
 import '../../domain/models/room_expense.dart';
 import '../../domain/models/room_member.dart';
 import '../../domain/models/settlement_transfer.dart';
+import '../../domain/money.dart';
 import '../../domain/repositories/room_cycles_repository.dart';
 import '../../domain/repositories/room_expenses_repository.dart';
 import '../../domain/repositories/rooms_repository.dart';
@@ -52,6 +55,8 @@ class _RoomDetailView extends StatelessWidget {
 
   final String roomId;
   final String roomName;
+
+  static final DateFormat _deleteDayFormat = DateFormat('EEEE, d MMM');
 
   Future<void> _addExpense(BuildContext context, RoomBoardState board) async {
     final String? uid = context.read<AppUser?>()?.uid;
@@ -100,8 +105,11 @@ class _RoomDetailView extends StatelessWidget {
               ),
             ),
             content: Text(
-              '"${expense.description}" will be removed and everyone\'s '
-              'balance recalculated.',
+              // Item names are optional, so identify the entry by its day
+              // and amount the way the list does.
+              '${_deleteDayFormat.format(expense.spentAt)}'
+              ' · ${CurrencyFormatter.format(Money.toRupees(expense.totalPaise))}'
+              ' will be removed and everyone\'s balance recalculated.',
               style: const TextStyle(color: AppColors.lightTextSecondary),
             ),
             actions: [

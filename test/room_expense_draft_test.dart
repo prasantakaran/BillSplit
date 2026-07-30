@@ -18,100 +18,86 @@ RoomExpenseDraft _draft() {
     );
 }
 
+List<RoomMember> get _pair => [
+  RoomMember(uid: p, displayName: 'Prasanta', joinedAt: DateTime(2026, 7)),
+  RoomMember(uid: s, displayName: 'Sayak', joinedAt: DateTime(2026, 7)),
+];
+
 void main() {
-  group('RoomExpenseDraft — quick add', () {
-    test('starts with everyone sharing and the payer preselected', () {
+  group('RoomExpenseDraft — starting an entry', () {
+    test('opens on one usable row with everyone ticked', () {
       final RoomExpenseDraft draft = _draft();
 
       expect(draft.payerUid, p);
-      expect(draft.participantUids, [p, s]);
-      expect(draft.itemMode, isFalse);
-      expect(draft.isValid, isFalse, reason: 'no amount yet');
+      expect(draft.items, hasLength(1));
+      expect(draft.items.single.participantUids, [p, s]);
+      expect(draft.totalPaise, 0);
+      expect(draft.isValid, isFalse, reason: 'no price yet');
+    });
+
+    test('defaults the date to today and keeps the chosen day', () {
+      final RoomExpenseDraft draft = _draft();
+      final DateTime wednesday = DateTime(2026, 7, 29, 21, 33);
+
+      expect(draft.spentAt.day, DateTime.now().day);
+
+      draft.setDate(wednesday);
+      expect(draft.spentAt, wednesday);
     });
 
     test('converts rupees to whole paise', () {
-      final RoomExpenseDraft draft = _draft()..setAmount(142.5);
+      final RoomExpenseDraft draft = _draft();
+      draft.updateItem(draft.items.first.id, name: 'Soyabin', amount: 30.5);
 
-      expect(draft.amountPaise, 14250);
-      expect(draft.totalPaise, 14250);
+      expect(draft.items.single.amountPaise, 3050);
+      expect(draft.totalPaise, 3050);
       expect(draft.isValid, isTrue);
     });
 
-    test('explains why it cannot be saved', () {
-      final RoomExpenseDraft draft = _draft();
-      expect(draft.validationMessage, 'Enter an amount.');
+    test('newly added rows inherit every member', () {
+      final RoomExpenseDraft draft = _draft()..addItem();
 
-      draft.setAmount(100);
-      expect(draft.validationMessage, isNull);
-
-      draft
-        ..toggleParticipant(p)
-        ..toggleParticipant(s);
-      expect(draft.participantUids, isEmpty);
-      expect(draft.validationMessage, 'Choose who shares this.');
-      expect(draft.isValid, isFalse);
-    });
-
-    test('builds an expense carrying the flat participants', () {
-      final RoomExpenseDraft draft = _draft()
-        ..setAmount(284)
-        ..setDescription('Saturday + Sunday')
-        ..toggleParticipant(s);
-
-      final RoomExpense expense = draft.toExpense(createdByUid: p);
-
-      expect(expense.amountPaise, 28400);
-      expect(expense.description, 'Saturday + Sunday');
-      expect(expense.participantUids, [p]);
-      expect(expense.items, isEmpty);
-      expect(expense.createdByUid, p);
+      expect(draft.items, hasLength(2));
+      expect(draft.items.last.participantUids, [p, s]);
     });
   });
 
-  group('RoomExpenseDraft — split by items', () {
-    test('seeds the first row from what was already typed', () {
-      final RoomExpenseDraft draft = _draft()
-        ..setAmount(30)
-        ..setItemMode(true);
+  group('RoomExpenseDraft — validation', () {
+    test('explains what is missing, in the order it can be fixed', () {
+      final RoomExpenseDraft draft = _draft();
+      expect(draft.validationMessage, 'Add at least one item with a price.');
 
-      expect(draft.items, hasLength(1));
-      expect(draft.items.single.amountPaise, 3000);
-      // The seeded row inherits the expense-level participants.
-      expect(draft.items.single.participantUids, [p, s]);
-    });
-
-    test('total follows the items once item mode is on', () {
-      final RoomExpenseDraft draft = _draft()
-        ..setAmount(999)
-        ..setItemMode(true);
-
-      draft.updateItem(draft.items.first.id, name: 'Doi', amount: 20);
-      draft.addItem();
-      draft.updateItem(draft.items.last.id, name: 'Dudh', amount: 10);
-
-      expect(draft.itemsSubtotalPaise, 3000);
-      expect(draft.totalPaise, 3000, reason: 'the typed 999 is superseded');
+      draft.updateItem(draft.items.first.id, amount: 100);
+      expect(draft.validationMessage, isNull);
+      expect(draft.isValid, isTrue);
     });
 
     test('refuses to save an item nobody is on', () {
-      final RoomExpenseDraft draft = _draft()
-        ..setAmount(10)
-        ..setItemMode(true);
+      final RoomExpenseDraft draft = _draft();
+      final String itemId = draft.items.first.id;
+      draft.updateItem(itemId, name: 'Dudh', amount: 10);
 
       draft
-        ..toggleItemParticipant(draft.items.first.id, p)
-        ..toggleItemParticipant(draft.items.first.id, s);
+        ..toggleItemParticipant(itemId, p)
+        ..toggleItemParticipant(itemId, s);
 
       expect(draft.allItemsAssigned, isFalse);
       expect(draft.isValid, isFalse);
-      expect(
-        draft.validationMessage,
-        'Every item needs at least one person.',
-      );
+      expect(draft.validationMessage, 'Every item needs at least one person.');
     });
 
+    test('totals ignore rows still left blank', () {
+      final RoomExpenseDraft draft = _draft();
+      draft.updateItem(draft.items.first.id, name: 'Doi', amount: 20);
+      draft.addItem();
+
+      expect(draft.totalPaise, 2000);
+    });
+  });
+
+  group('RoomExpenseDraft — building the expense', () {
     test('produces the "only dudh" split the group chat describes', () {
-      final RoomExpenseDraft draft = _draft()..setItemMode(true);
+      final RoomExpenseDraft draft = _draft();
 
       draft.updateItem(draft.items.first.id, name: 'Doi', amount: 20);
       draft.addItem();
@@ -123,26 +109,14 @@ void main() {
       final RoomExpense expense = draft.toExpense(createdByUid: p);
 
       expect(expense.totalPaise, 3000);
-      // Item mode clears the expense-level list; each item carries its own.
+      // Each item carries its own participants; the expense level stays empty.
       expect(expense.participantUids, isEmpty);
       expect(expense.items[1].participantUids, [p]);
-      // Description falls back to the item names when none was typed.
       expect(expense.description, 'Doi, Dudh');
 
       final CycleSettlementResult result =
           RoomSettlementCalculator.calculate(
-            members: [
-              RoomMember(
-                uid: p,
-                displayName: 'Prasanta',
-                joinedAt: DateTime(2026, 7),
-              ),
-              RoomMember(
-                uid: s,
-                displayName: 'Sayak',
-                joinedAt: DateTime(2026, 7),
-              ),
-            ],
+            members: _pair,
             expenses: [expense],
             payments: const [],
           );
@@ -150,20 +124,83 @@ void main() {
       expect(result.balanceOf(s)!.owedPaise, 1000);
       expect(result.balanceOf(p)!.owedPaise, 2000);
     });
+
+    test('carries the chosen day and payer onto the expense', () {
+      final RoomExpenseDraft draft = _draft()
+        ..setDate(DateTime(2026, 7, 29, 21, 33))
+        ..setPayer(s);
+      draft.updateItem(draft.items.first.id, name: 'Muri', amount: 60);
+
+      final RoomExpense expense = draft.toExpense(createdByUid: p);
+
+      expect(expense.spentAt, DateTime(2026, 7, 29, 21, 33));
+      expect(expense.payerUid, s);
+      // Recorded by one person on behalf of another.
+      expect(expense.createdByUid, p);
+      expect(expense.cycleId, '2026-07');
+    });
+
+    test('leaves the description empty when no item was named', () {
+      final RoomExpenseDraft draft = _draft();
+      draft.updateItem(draft.items.first.id, amount: 128);
+
+      final RoomExpense expense = draft.toExpense(createdByUid: p);
+
+      // The card falls back to the day, so an unnamed entry is still usable.
+      expect(expense.description, isEmpty);
+      expect(expense.totalPaise, 12800);
+    });
+
+    test('rebuilds the Wednesday message as one entry', () {
+      // "muri 2ta + dim 2 + biscuit = 60 + 18 + 50 = 128 taka"
+      final RoomExpenseDraft draft = _draft();
+      draft.updateItem(draft.items.first.id, name: 'Muri', amount: 60);
+      draft.addItem();
+      draft.updateItem(draft.items.last.id, name: 'Dim', amount: 18);
+      draft.addItem();
+      draft.updateItem(draft.items.last.id, name: 'Biscuit', amount: 50);
+
+      final RoomExpense expense = draft.toExpense(createdByUid: p);
+
+      expect(expense.totalPaise, 12800);
+      expect(expense.description, 'Muri, Dim, Biscuit');
+
+      final CycleSettlementResult result =
+          RoomSettlementCalculator.calculate(
+            members: _pair,
+            expenses: [expense],
+            payments: const [],
+          );
+
+      // 128 / 2 = 64 each.
+      expect(result.balanceOf(p)!.owedPaise, 6400);
+      expect(result.balanceOf(s)!.owedPaise, 6400);
+    });
   });
 
   group('RoomExpenseDraft — lifecycle', () {
+    test('removing a row drops it from the total', () {
+      final RoomExpenseDraft draft = _draft();
+      draft.updateItem(draft.items.first.id, name: 'Doi', amount: 20);
+      draft.addItem();
+      draft.updateItem(draft.items.last.id, name: 'Dudh', amount: 10);
+      expect(draft.totalPaise, 3000);
+
+      draft.removeItem(draft.items.last.id);
+
+      expect(draft.items, hasLength(1));
+      expect(draft.totalPaise, 2000);
+    });
+
     test('reset clears everything for the next entry', () {
-      final RoomExpenseDraft draft = _draft()
-        ..setAmount(500)
-        ..setItemMode(true)
-        ..reset();
+      final RoomExpenseDraft draft = _draft();
+      draft.updateItem(draft.items.first.id, amount: 500);
+      draft.reset();
 
       expect(draft.roomId, isEmpty);
       expect(draft.payerUid, isEmpty);
       expect(draft.totalPaise, 0);
       expect(draft.items, isEmpty);
-      expect(draft.itemMode, isFalse);
       expect(draft.isValid, isFalse);
     });
 
@@ -173,11 +210,24 @@ void main() {
       draft.addListener(() => notifications++);
 
       draft
-        ..setAmount(100)
-        ..toggleParticipant(s)
-        ..setItemMode(true);
+        ..setPayer(s)
+        ..addItem()
+        ..setDate(DateTime(2026, 7, 29));
 
       expect(notifications, 3);
+    });
+
+    test('ignores edits to an item that is no longer there', () {
+      final RoomExpenseDraft draft = _draft();
+      final String goneId = draft.items.first.id;
+      draft.removeItem(goneId);
+
+      // Must not throw — a stale row callback can outlive its widget.
+      draft.updateItem(goneId, name: 'Ghost', amount: 99);
+      draft.toggleItemParticipant(goneId, p);
+
+      expect(draft.items, isEmpty);
+      expect(draft.totalPaise, 0);
     });
   });
 }

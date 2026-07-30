@@ -6,6 +6,11 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/models/room_expense.dart';
 import '../../domain/money.dart';
 
+/// One entry in a room's month, headed by the day it happened.
+///
+/// The day is the headline because that is how the group refers to entries
+/// ("Wednesday - 9:33 pm"), and it is the only label guaranteed to exist —
+/// item names are optional.
 class RoomExpenseCard extends StatelessWidget {
   const RoomExpenseCard({
     super.key,
@@ -18,12 +23,13 @@ class RoomExpenseCard extends StatelessWidget {
   final RoomExpense expense;
   final String payerName;
 
-  /// e.g. "Split 2 ways" or "Only you".
+  /// e.g. "3 items" or "Split 2 ways".
   final String shareLabel;
 
   final VoidCallback? onDelete;
 
-  static final DateFormat _dayFormat = DateFormat('EEE d MMM');
+  static final DateFormat _dayFormat = DateFormat('EEEE, d MMM');
+  static final DateFormat _timeFormat = DateFormat('h:mm a');
 
   @override
   Widget build(BuildContext context) {
@@ -45,12 +51,12 @@ class RoomExpenseCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        expense.description,
+                        _dayFormat.format(expense.spentAt),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 15.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.lightTextPrimary,
                         ),
                       ),
@@ -70,8 +76,8 @@ class RoomExpenseCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$payerName paid · ${_dayFormat.format(expense.spentAt)}'
-                  ' · $shareLabel',
+                  '${_timeFormat.format(expense.spentAt)}'
+                  ' · $payerName paid · $shareLabel',
                   style: const TextStyle(
                     fontSize: 12.5,
                     color: AppColors.lightTextSecondary,
@@ -86,7 +92,7 @@ class RoomExpenseCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              item.name.isEmpty ? 'Item' : item.name,
+                              item.name.trim().isEmpty ? 'Item' : item.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -106,6 +112,17 @@ class RoomExpenseCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
+                  ),
+                ] else if (expense.description.trim().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    expense.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.lightTextSecondary,
                     ),
                   ),
                 ],

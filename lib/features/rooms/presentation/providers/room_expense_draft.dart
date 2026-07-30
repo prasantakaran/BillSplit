@@ -4,12 +4,16 @@ import 'package:uuid/uuid.dart';
 import '../../domain/models/room_expense.dart';
 import '../../domain/money.dart';
 
-/// The in-progress room expense, mirroring [BillFlowState] for the bill flow.
+/// The in-progress room expense: one day's shopping, itemised.
 ///
-/// Quick-add keeps a single [amount] split across [participantUids]. Turning
-/// on [itemMode] switches to per-item lines, each with its own participants —
-/// that is what expresses "everyone shared the yoghurt, one person had the
-/// milk" without splitting the trip into two entries.
+/// An entry is identified by its **date**, the way the group's WhatsApp
+/// messages are ("Wednesday - 9:33 pm"), and its body is always a list of
+/// things with prices ("muri 2ta + dim 2 + biscuit = 60 + 18 + 50"). A
+/// single-line purchase is simply one item, so there is no second mode to
+/// discover.
+///
+/// Each item carries its own participants, which is what expresses "everyone
+/// shared the yoghurt, one person drank the milk" inside one entry.
 class RoomExpenseDraft extends ChangeNotifier {
   static const Uuid _uuid = Uuid();
 
@@ -19,12 +23,11 @@ class RoomExpenseDraft extends ChangeNotifier {
 
   DateTime _spentAt = DateTime.now();
   String _payerUid = '';
-  String _description = '';
-  int _amountPaise = 0;
-  List<String> _participantUids = [];
   List<RoomExpenseItem> _items = [];
-  bool _itemMode = false;
   RoomExpenseSource _source = RoomExpenseSource.manual;
+
+  /// Who gets pre-ticked on a newly added row — everyone, by default.
+  List<String> _defaultParticipants = const [];
 
   String get roomId => _roomId;
   String get cycleId => _cycleId;
@@ -32,48 +35,31 @@ class RoomExpenseDraft extends ChangeNotifier {
 
   DateTime get spentAt => _spentAt;
   String get payerUid => _payerUid;
-  String get description => _description;
-  int get amountPaise => _amountPaise;
-  List<String> get participantUids => List.unmodifiable(_participantUids);
   List<RoomExpenseItem> get items => List.unmodifiable(_items);
-  bool get itemMode => _itemMode;
   RoomExpenseSource get source => _source;
 
-  int get itemsSubtotalPaise =>
-      _items.fold(0, (sum, item) => sum + item.amountPaise);
-
-  /// What the expense will actually cost — the item sum in item mode.
-  int get totalPaise => _itemMode ? itemsSubtotalPaise : _amountPaise;
+  int get totalPaise => _items.fold(0, (sum, item) => sum + item.amountPaise);
 
   bool get hasItems => _items.isNotEmpty;
 
-  /// True when every item has at least one person on it, so nothing is
+  /// True when every item has at least one person on it, so no cost is
   /// charged to nobody.
   bool get allItemsAssigned =>
       _items.isNotEmpty && _items.every((i) => i.participantUids.isNotEmpty);
 
-  bool get isValid {
-    if (_payerUid.isEmpty || totalPaise <= 0) {
-      return false;
-    }
-    return _itemMode ? allItemsAssigned : _participantUids.isNotEmpty;
-  }
+  bool get isValid =>
+      _payerUid.isNotEmpty && totalPaise > 0 && allItemsAssigned;
 
-  /// Why [isValid] is false, for the disabled-button hint.
+  /// Why [isValid] is false, for the hint above the disabled save button.
   String? get validationMessage {
     if (_payerUid.isEmpty) {
       return 'Choose who paid.';
     }
     if (totalPaise <= 0) {
-      return _itemMode
-          ? 'Add at least one item with an amount.'
-          : 'Enter an amount.';
+      return 'Add at least one item with a price.';
     }
-    if (_itemMode && !allItemsAssigned) {
+    if (!allItemsAssigned) {
       return 'Every item needs at least one person.';
-    }
-    if (!_itemMode && _participantUids.isEmpty) {
-      return 'Choose who shares this.';
     }
     return null;
   }
@@ -87,15 +73,12 @@ class RoomExpenseDraft extends ChangeNotifier {
     _roomId = roomId;
     _cycleId = cycleId;
     _memberUids = memberUids;
+    _defaultParticipants = List<String>.of(memberUids);
     _spentAt = DateTime.now();
     _payerUid = payerUid;
-    _description = '';
-    _amountPaise = 0;
-    // Everyone shares by default; the user narrows it down.
-    _participantUids = List<String>.of(memberUids);
-    _items = [];
-    _itemMode = false;
     _source = RoomExpenseSource.manual;
+    // Open on a usable row rather than an empty screen.
+    _items = [_newItem()];
     notifyListeners();
   }
 
@@ -109,51 +92,9 @@ class RoomExpenseDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDescription(String value) {
-    _description = value.trim();
-    // No notify: the text field already holds this and nothing else renders
-    // it while editing.
-  }
-
-  void setAmount(double rupees) {
-    _amountPaise = Money.toPaise(rupees);
-    notifyListeners();
-  }
-
-  void toggleParticipant(String uid) {
-    final List<String> next = List<String>.of(_participantUids);
-    next.contains(uid) ? next.remove(uid) : next.add(uid);
-    _participantUids = next;
-    notifyListeners();
-  }
-
-  void setItemMode(bool enabled) {
-    _itemMode = enabled;
-    // Opening item mode with nothing in it leaves a dead screen, so seed the
-    // first row and carry the amount already typed onto it.
-    if (enabled && _items.isEmpty) {
-      _items = [
-        RoomExpenseItem(
-          id: _uuid.v4(),
-          name: '',
-          amountPaise: _amountPaise,
-          participantUids: List<String>.of(_participantUids),
-        ),
-      ];
-    }
-    notifyListeners();
-  }
-
   void addItem({String name = '', int amountPaise = 0}) {
     _items = List<RoomExpenseItem>.of(_items)
-      ..add(
-        RoomExpenseItem(
-          id: _uuid.v4(),
-          name: name,
-          amountPaise: amountPaise,
-          participantUids: List<String>.of(_participantUids),
-        ),
-      );
+      ..add(_newItem(name: name, amountPaise: amountPaise));
     notifyListeners();
   }
 
@@ -196,21 +137,21 @@ class RoomExpenseDraft extends ChangeNotifier {
 
   /// Materialises the draft. Callers should check [isValid] first.
   RoomExpense toExpense({required String createdByUid}) {
-    final String fallbackDescription = _itemMode && _items.isNotEmpty
-        ? _items.map((i) => i.name.trim()).where((n) => n.isNotEmpty).join(', ')
-        : '';
+    // The date is the entry's identity; the description is a detail line
+    // built from whatever the items were called.
+    final String itemNames = _items
+        .map((i) => i.name.trim())
+        .where((n) => n.isNotEmpty)
+        .join(', ');
 
     return RoomExpense(
       id: _uuid.v4(),
       cycleId: _cycleId,
       spentAt: _spentAt,
       payerUid: _payerUid,
-      description: _description.isNotEmpty
-          ? _description
-          : (fallbackDescription.isNotEmpty ? fallbackDescription : 'Expense'),
+      description: itemNames,
       amountPaise: totalPaise,
-      participantUids: _itemMode ? const [] : _participantUids,
-      items: _itemMode ? _items : const [],
+      items: _items,
       source: _source,
       createdByUid: createdByUid,
     );
@@ -220,14 +161,20 @@ class RoomExpenseDraft extends ChangeNotifier {
     _roomId = '';
     _cycleId = '';
     _memberUids = const [];
+    _defaultParticipants = const [];
     _spentAt = DateTime.now();
     _payerUid = '';
-    _description = '';
-    _amountPaise = 0;
-    _participantUids = [];
     _items = [];
-    _itemMode = false;
     _source = RoomExpenseSource.manual;
     notifyListeners();
+  }
+
+  RoomExpenseItem _newItem({String name = '', int amountPaise = 0}) {
+    return RoomExpenseItem(
+      id: _uuid.v4(),
+      name: name,
+      amountPaise: amountPaise,
+      participantUids: List<String>.of(_defaultParticipants),
+    );
   }
 }

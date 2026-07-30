@@ -15,10 +15,14 @@ import '../../domain/models/room_expense.dart';
 import '../../domain/models/room_member.dart';
 import '../../domain/money.dart';
 import '../../domain/repositories/room_expenses_repository.dart';
+import '../../domain/services/item_share.dart';
 import '../providers/room_expense_draft.dart';
 import '../widgets/member_chip_selector.dart';
 
-/// Records what someone bought for the room.
+/// Records one day's shopping for the room.
+///
+/// Laid out the way the group already writes it down: the day, who paid, then
+/// the things that were bought with their prices.
 class AddRoomExpenseScreen extends StatefulWidget {
   const AddRoomExpenseScreen({super.key, required this.members});
 
@@ -30,29 +34,19 @@ class AddRoomExpenseScreen extends StatefulWidget {
 
 class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
   late final RoomExpensesRepository _repository;
-  final TextEditingController _descriptionController = TextEditingController();
-  final TextEditingController _amountController = TextEditingController();
   final ValueNotifier<bool> _isSaving = ValueNotifier<bool>(false);
 
-  static final DateFormat _dateFormat = DateFormat('EEE d MMM yyyy');
+  /// Leads with the day name — that is how entries are recognised in the list.
+  static final DateFormat _dayFormat = DateFormat('EEEE, d MMM yyyy');
 
   @override
   void initState() {
     super.initState();
     _repository = context.read<RoomExpensesRepository?>()!;
-    final RoomExpenseDraft draft = context.read<RoomExpenseDraft>();
-    _descriptionController.text = draft.description;
-    if (draft.amountPaise > 0) {
-      _amountController.text = Money.toRupees(
-        draft.amountPaise,
-      ).toStringAsFixed(2);
-    }
   }
 
   @override
   void dispose() {
-    _descriptionController.dispose();
-    _amountController.dispose();
     _isSaving.dispose();
     super.dispose();
   }
@@ -68,8 +62,8 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
       lastDate: DateTime.now().add(const Duration(days: 1)),
     );
     if (picked != null) {
-      // Keep the time of day so same-day entries stay in the order they
-      // were added.
+      // Keep the time of day so several entries on one date stay in the
+      // order they were added.
       draft.setDate(
         DateTime(
           picked.year,
@@ -122,92 +116,51 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
-                  _Label('What was it?'),
+                  const _Label(
+                    'Which day?',
+                    hint: 'This is how you\'ll find the entry later.',
+                  ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: _descriptionController,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: editFieldDecoration(
-                      hint: 'e.g. Chicken, tomato, masala',
-                    ),
-                    onChanged: draft.setDescription,
+                  _DateRow(
+                    label: _dayFormat.format(draft.spentAt),
+                    onTap: () => _pickDate(draft),
                   ),
                   const SizedBox(height: 18),
 
-                  _Label('Who paid?'),
+                  const _Label(
+                    'Who paid?',
+                    hint: 'The person who actually handed over the money.',
+                  ),
                   const SizedBox(height: 8),
                   MemberChipSelector(
                     members: members,
                     selectedUids: [draft.payerUid],
                     onToggle: draft.setPayer,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 22),
 
-                  _Label('When?'),
-                  const SizedBox(height: 8),
-                  _DateRow(
-                    label: _dateFormat.format(draft.spentAt),
-                    onTap: () => _pickDate(draft),
+                  const _Label(
+                    'What was bought?',
+                    hint:
+                        'One line per thing. Untick anyone who didn\'t share '
+                        'a line.',
                   ),
-                  const SizedBox(height: 18),
-
-                  _ItemModeToggle(
-                    enabled: draft.itemMode,
-                    onChanged: draft.setItemMode,
+                  const SizedBox(height: 10),
+                  ...draft.items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _ItemRow(
+                        key: ValueKey<String>(item.id),
+                        item: item,
+                        members: members,
+                        draft: draft,
+                        canRemove: draft.items.length > 1,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 14),
-
-                  if (!draft.itemMode) ...[
-                    _Label('How much?'),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _amountController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                      ],
-                      decoration: editFieldDecoration(
-                        hint: '0.00',
-                        prefixText: '₹ ',
-                      ),
-                      onChanged: (value) =>
-                          draft.setAmount(double.tryParse(value) ?? 0),
-                    ),
-                    const SizedBox(height: 18),
-                    _Label('Who shares this?'),
-                    const SizedBox(height: 8),
-                    MemberChipSelector(
-                      members: members,
-                      selectedUids: draft.participantUids,
-                      onToggle: draft.toggleParticipant,
-                    ),
-                  ] else ...[
-                    _Label('Items'),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Untick anyone who didn\'t share a line — that\'s how '
-                      '"only dudh" works.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.lightTextSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...draft.items.map(
-                      (item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _ItemRow(
-                          key: ValueKey<String>(item.id),
-                          item: item,
-                          members: members,
-                          draft: draft,
-                          canRemove: draft.items.length > 1,
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
                       onPressed: () => draft.addItem(),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('Add item'),
@@ -215,7 +168,7 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
                         foregroundColor: AppColors.brandBlue,
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -232,19 +185,35 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
 }
 
 class _Label extends StatelessWidget {
-  const _Label(this.text);
+  const _Label(this.text, {this.hint});
 
   final String text;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: AppColors.lightTextPrimary,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.lightTextPrimary,
+          ),
+        ),
+        if (hint != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            hint!,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.lightTextSecondary,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -274,54 +243,27 @@ class _DateRow extends StatelessWidget {
               const Icon(
                 Icons.event_outlined,
                 size: 18,
-                color: AppColors.lightTextSecondary,
+                color: AppColors.brandBlue,
               ),
               const SizedBox(width: 10),
-              Text(
-                label,
-                style: const TextStyle(color: AppColors.lightTextPrimary),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.lightTextPrimary,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.edit_outlined,
+                size: 16,
+                color: AppColors.lightTextSecondary,
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ItemModeToggle extends StatelessWidget {
-  const _ItemModeToggle({required this.enabled, required this.onChanged});
-
-  final bool enabled;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
-      decoration: BoxDecoration(
-        color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.lightBorder),
-      ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'Split by items',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.lightTextPrimary,
-              ),
-            ),
-          ),
-          Switch(
-            value: enabled,
-            activeThumbColor: AppColors.brandBlue,
-            onChanged: onChanged,
-          ),
-        ],
       ),
     );
   }
@@ -364,6 +306,8 @@ class _ItemRowState extends State<_ItemRow> {
 
   @override
   Widget build(BuildContext context) {
+    final bool unassigned = widget.item.participantUids.isEmpty;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -371,12 +315,11 @@ class _ItemRowState extends State<_ItemRow> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           // An item nobody is on would silently vanish from the split.
-          color: widget.item.participantUids.isEmpty
-              ? AppColors.warning
-              : AppColors.lightBorder,
+          color: unassigned ? AppColors.warning : AppColors.lightBorder,
         ),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
@@ -384,6 +327,7 @@ class _ItemRowState extends State<_ItemRow> {
                 flex: 3,
                 child: TextField(
                   controller: _nameController,
+                  textCapitalization: TextCapitalization.sentences,
                   decoration: editFieldDecoration(hint: 'Item'),
                   onChanged: (value) =>
                       widget.draft.updateItem(widget.item.id, name: value),
@@ -400,7 +344,10 @@ class _ItemRowState extends State<_ItemRow> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                   ],
-                  decoration: editFieldDecoration(hint: '0.00', prefixText: '₹ '),
+                  decoration: editFieldDecoration(
+                    hint: '0.00',
+                    prefixText: '₹ ',
+                  ),
                   onChanged: (value) => widget.draft.updateItem(
                     widget.item.id,
                     amount: double.tryParse(value) ?? 0,
@@ -420,14 +367,81 @@ class _ItemRowState extends State<_ItemRow> {
             ],
           ),
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: MemberChipSelector(
-              members: widget.members,
-              selectedUids: widget.item.participantUids,
-              dense: true,
-              onToggle: (uid) =>
-                  widget.draft.toggleItemParticipant(widget.item.id, uid),
+          Text(
+            unassigned ? 'Shared by — nobody yet' : 'Shared by',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: unassigned
+                  ? AppColors.warning
+                  : AppColors.lightTextSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          MemberChipSelector(
+            members: widget.members,
+            selectedUids: widget.item.participantUids,
+            dense: true,
+            onToggle: (uid) =>
+                widget.draft.toggleItemParticipant(widget.item.id, uid),
+          ),
+          _PerHeadLine(
+            amountPaise: widget.item.amountPaise,
+            participantUids: widget.item.participantUids,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "₹10.00 each" under an item — the per-head arithmetic the group currently
+/// does by hand, using the same split the settlement will apply.
+class _PerHeadLine extends StatelessWidget {
+  const _PerHeadLine({
+    required this.amountPaise,
+    required this.participantUids,
+  });
+
+  final int amountPaise;
+  final List<String> participantUids;
+
+  @override
+  Widget build(BuildContext context) {
+    final ItemShare? share = ItemShare.of(
+      amountPaise: amountPaise,
+      participantUids: participantUids,
+    );
+    if (share == null) {
+      return const SizedBox.shrink();
+    }
+
+    final String each = CurrencyFormatter.format(
+      Money.toRupees(share.perHeadPaise),
+    );
+    final String text = share.isEven
+        ? '$each each'
+        : '$each each · ${share.oddCount} '
+              'pays ${CurrencyFormatter.format(Money.toRupees(share.oddPerHeadPaise!))}';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.pie_chart_outline,
+            size: 14,
+            color: AppColors.brandTeal,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.brandNavy,
+              ),
             ),
           ),
         ],
