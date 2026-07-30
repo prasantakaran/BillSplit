@@ -10,11 +10,13 @@ class ShowcaseKeys {
     debugLabel: 'homeAddFriendFab',
   );
   static final GlobalKey navHome = GlobalKey(debugLabel: 'navHome');
+  static final GlobalKey navRooms = GlobalKey(debugLabel: 'navRooms');
   static final GlobalKey navHistory = GlobalKey(debugLabel: 'navHistory');
   static List<GlobalKey> get homeGroup => [
     homeScanCard,
     homeAddFriendFab,
     navHome,
+    navRooms,
     navHistory,
   ];
 

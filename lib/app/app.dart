@@ -6,6 +6,7 @@ import '../core/flavor/app_flavor.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/data/services/auth_service.dart';
 import '../features/auth/presentation/providers/auth_provider.dart';
+import '../features/rooms/presentation/providers/room_expense_draft.dart';
 import '../features/splash/presentation/screens/splash_screen.dart';
 import '../shared/providers/bill_flow_state.dart';
 import '../shared/providers/repository_providers.dart';
@@ -23,6 +24,11 @@ class BillSplitApp extends StatelessWidget {
         ...buildAuthProviders(authService ?? AuthService()),
         ...buildRepositoryProviders(),
         ChangeNotifierProvider<BillFlowState>(create: (_) => BillFlowState()),
+        // App-wide like BillFlowState: the scan flow pushes routes, and the
+        // draft has to survive them.
+        ChangeNotifierProvider<RoomExpenseDraft>(
+          create: (_) => RoomExpenseDraft(),
+        ),
       ],
       child: MaterialApp(
         title: AppConstants.appName,

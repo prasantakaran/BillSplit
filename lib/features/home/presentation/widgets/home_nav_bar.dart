@@ -49,6 +49,29 @@ class HomeNavBar extends StatelessWidget {
         ),
         BottomNavigationBarItem(
           icon: AppShowcase(
+            showcaseKey: ShowcaseKeys.navRooms,
+            group: ShowcaseKeys.homeGroup,
+            title: 'Shared Rooms',
+            description:
+                'Track what everyone buys for the room and settle '
+                'up at the end of the month.',
+            icon: Icons.meeting_room_outlined,
+            child: const Icon(Icons.meeting_room_outlined),
+          ),
+          activeIcon: AppShowcase(
+            showcaseKey: ShowcaseKeys.navRooms,
+            group: ShowcaseKeys.homeGroup,
+            title: 'Shared Rooms',
+            description:
+                'Track what everyone buys for the room and settle '
+                'up at the end of the month.',
+            icon: Icons.meeting_room,
+            child: const Icon(Icons.meeting_room),
+          ),
+          label: 'Rooms',
+        ),
+        BottomNavigationBarItem(
+          icon: AppShowcase(
             showcaseKey: ShowcaseKeys.navHistory,
             group: ShowcaseKeys.homeGroup,
             title: 'Bill History',

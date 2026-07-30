@@ -22,19 +22,21 @@ abstract final class SettlementCalculator {
       }
     }
 
-    final List<Settlement> settlements = itemsTotalByFriend.entries.map((
-      entry,
-    ) {
-      final double taxShare = assignedSubtotal == 0
-          ? 0
-          : taxAmount * entry.value / assignedSubtotal;
-      return Settlement(
-        friendId: entry.key,
-        friendName: friendNamesById[entry.key] ?? 'Unknown',
-        itemsTotal: _roundToPaise(entry.value),
-        taxShare: _roundToPaise(taxShare),
-      );
-    }).toList()..sort((a, b) => b.totalOwed.compareTo(a.totalOwed));
+    final List<Settlement> settlements =
+        itemsTotalByFriend.entries.map((entry) {
+          final double taxShare = assignedSubtotal == 0
+              ? 0
+              : taxAmount * entry.value / assignedSubtotal;
+          // taxShare = taxAmount * friendItemsTotal / assignedSubtotal
+          return Settlement(
+            friendId: entry.key,
+            friendName: friendNamesById[entry.key] ?? 'Unknown',
+            itemsTotal: _roundToPaise(entry.value),
+            taxShare: _roundToPaise(taxShare),
+          );
+        }).toList()..sort(
+          (a, b) => b.totalOwed.compareTo(a.totalOwed),
+        ); //Sort person list by highest amount.
 
     return settlements;
   }

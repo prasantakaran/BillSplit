@@ -11,6 +11,14 @@ import '../../domain/repositories/friends_repository.dart';
 import '../widgets/add_friend_dialog.dart';
 import '../widgets/friend_card.dart';
 
+/// Shared by this screen's FAB and the identical one on the home dashboard so
+/// the button morphs between them instead of fading.
+///
+/// An explicit tag is required because the home tabs sit in an IndexedStack:
+/// every tab's FAB is mounted at once, and two default-tagged heroes in one
+/// route subtree throw.
+const String addFriendFabHeroTag = 'addFriendFab';
+
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
 
@@ -117,6 +125,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       backgroundColor: AppColors.lightBackground,
       appBar: const AppTopBar(title: 'Friends'),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: addFriendFabHeroTag,
         onPressed: _addFriend,
         backgroundColor: AppColors.brandBlue,
         foregroundColor: Colors.white,

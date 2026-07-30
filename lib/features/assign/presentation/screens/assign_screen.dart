@@ -50,6 +50,7 @@ class _AssignScreenState extends State<AssignScreen> {
       taxAmount: flow.taxAmount,
       friendNamesById: {for (final Friend f in friends) f.id: f.name},
     );
+
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ResultsScreen(settlements: settlements),

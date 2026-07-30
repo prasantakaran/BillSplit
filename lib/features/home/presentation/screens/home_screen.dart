@@ -17,6 +17,7 @@ import '../../../friends/domain/repositories/friends_repository.dart';
 import '../../../friends/presentation/screens/friends_screen.dart';
 import '../../../friends/presentation/widgets/add_friend_dialog.dart';
 import '../../../history/presentation/screens/history_screen.dart';
+import '../../../rooms/presentation/screens/rooms_screen.dart';
 import '../../../scan/presentation/screens/scan_screen.dart';
 import '../widgets/filtered_friends_list.dart';
 import '../widgets/home_header.dart';
@@ -36,7 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final ValueNotifier<String> _searchQuery = ValueNotifier<String>('');
 
-  /// 0 = dashboard, 1 = bill history.
+  /// 0 = dashboard, 1 = shared rooms, 2 = bill history.
   final ValueNotifier<int> _tabIndex = ValueNotifier<int>(0);
 
   bool _navigatedAway = false;
@@ -144,7 +145,11 @@ class _HomeScreenState extends State<HomeScreen> {
           backgroundColor: AppColors.lightBackground,
           body: IndexedStack(
             index: tabIndex,
-            children: [_buildDashboard(user), const HistoryScreen()],
+            children: [
+              _buildDashboard(user),
+              const RoomsScreen(),
+              const HistoryScreen(),
+            ],
           ),
           bottomNavigationBar: HomeNavBar(
             currentIndex: tabIndex,
@@ -178,6 +183,11 @@ class _HomeScreenState extends State<HomeScreen> {
             'from this list when assigning items.',
         icon: Icons.person_add_alt_1,
         child: FloatingActionButton.extended(
+          // The tabs live in an IndexedStack, so every tab's FAB is mounted
+          // at once and they would otherwise all claim the default hero tag.
+          // Shared with FriendsScreen's identical FAB so it keeps morphing
+          // across the push instead of fading.
+          heroTag: addFriendFabHeroTag,
           onPressed: _addFriend,
           backgroundColor: AppColors.brandBlue,
           foregroundColor: Colors.white,
