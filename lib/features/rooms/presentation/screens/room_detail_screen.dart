@@ -8,21 +8,22 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../home/presentation/widgets/dashboard_message.dart';
-import '../../domain/models/member_balance.dart';
 import '../../domain/models/room_expense.dart';
 import '../../domain/models/room_member.dart';
-import '../../domain/models/settlement_transfer.dart';
 import '../../domain/money.dart';
 import '../../domain/repositories/room_cycles_repository.dart';
 import '../../domain/repositories/room_expenses_repository.dart';
 import '../../domain/repositories/rooms_repository.dart';
+import '../../domain/services/monthly_history.dart';
+import '../../domain/services/room_settlement_calculator.dart';
 import '../providers/room_board_state.dart';
 import '../providers/room_expense_draft.dart';
 import '../widgets/cycle_header_card.dart';
-import '../widgets/member_balance_card.dart';
+import '../widgets/month_detail_sheet.dart';
+import '../widgets/month_summary_card.dart';
 import '../widgets/room_expense_card.dart';
-import '../widgets/transfer_card.dart';
 import 'add_room_expense_screen.dart';
+import 'room_expense_detail_screen.dart';
 import 'room_settings_screen.dart';
 
 /// The hub for one room: this month's expenses and where everyone stands.
@@ -78,7 +79,10 @@ class _RoomDetailView extends StatelessWidget {
 
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => AddRoomExpenseScreen(members: members),
+        builder: (_) => AddRoomExpenseScreen(
+          members: members,
+          previousBalances: board.result.balances,
+        ),
       ),
     );
   }
@@ -181,7 +185,7 @@ class _RoomDetailView extends StatelessWidget {
             unselectedLabelColor: Colors.white70,
             tabs: [
               Tab(text: 'Expenses'),
-              Tab(text: 'Balances'),
+              Tab(text: 'History'),
             ],
           ),
         ),
@@ -206,6 +210,9 @@ class _RoomDetailView extends StatelessWidget {
                         cycleLabel: board.cycleLabel,
                         totalSpentPaise: board.result.totalSpentPaise,
                         myBalance: board.result.balanceOf(myUid),
+                        transfers: board.result.transfers,
+                        myUid: myUid,
+                        displayNameOf: board.displayNameOf,
                       ),
                     ),
                     Expanded(
@@ -216,7 +223,11 @@ class _RoomDetailView extends StatelessWidget {
                             onDelete: (expense) =>
                                 _deleteExpense(context, board, expense),
                           ),
-                          _BalancesTab(board: board, myUid: myUid),
+                          _HistoryTab(
+                            roomId: roomId,
+                            board: board,
+                            myUid: myUid,
+                          ),
                         ],
                       ),
                     ),
@@ -248,11 +259,41 @@ class _ErrorBody extends StatelessWidget {
   }
 }
 
-class _ExpensesTab extends StatelessWidget {
+class _ExpensesTab extends StatefulWidget {
   const _ExpensesTab({required this.board, required this.onDelete});
 
   final RoomBoardState board;
   final ValueChanged<RoomExpense> onDelete;
+
+  @override
+  State<_ExpensesTab> createState() => _ExpensesTabState();
+}
+
+class _ExpensesTabState extends State<_ExpensesTab> {
+  static final DateFormat _searchDayFormat = DateFormat('EEEE, d MMM yyyy');
+  static final DateFormat _chipDateFormat = DateFormat('d MMM yyyy');
+
+  final TextEditingController _searchController = TextEditingController();
+  final ValueNotifier<String> _query = ValueNotifier<String>('');
+  final ValueNotifier<DateTimeRange?> _range = ValueNotifier<DateTimeRange?>(
+    null,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      _query.value = _searchController.text.trim().toLowerCase();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _query.dispose();
+    _range.dispose();
+    super.dispose();
+  }
 
   /// How many people an expense is split between, phrased for the card.
   String _shareLabel(RoomExpense expense) {
@@ -262,94 +303,210 @@ class _ExpensesTab extends StatelessWidget {
     }
     final int count = expense.participantUids.isNotEmpty
         ? expense.participantUids.length
-        : board.activeMembers.length;
+        : widget.board.activeMembers.length;
     return count == 1 ? 'One person' : 'Split $count ways';
   }
 
+  bool _matchesQuery(RoomExpense expense, String query) {
+    return query.isEmpty ||
+        _searchDayFormat.format(expense.spentAt).toLowerCase().contains(query);
+  }
+
+  bool _matchesRange(RoomExpense expense, DateTimeRange? range) {
+    if (range == null) {
+      return true;
+    }
+    final DateTime day = DateUtils.dateOnly(expense.spentAt);
+    return !day.isBefore(DateUtils.dateOnly(range.start)) &&
+        !day.isAfter(DateUtils.dateOnly(range.end));
+  }
+
+  Future<void> _pickRange() async {
+    final DateTime now = DateTime.now();
+    final DateTimeRange? picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 1),
+      initialDateRange: _range.value,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme.copyWith(
+            primary: AppColors.brandNavy,
+            onPrimary: Colors.white,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null) {
+      _range.value = picked;
+    }
+  }
+
+  void _clearRange() => _range.value = null;
+
   @override
   Widget build(BuildContext context) {
+    final RoomBoardState board = widget.board;
+
     if (board.expenses.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 32),
         child: DashboardMessage(
           icon: Icons.receipt_long_outlined,
           title: 'Nothing added this month',
-          subtitle:
-              'Tap Add Expense when someone buys groceries for the room.',
+          subtitle: 'Tap Add Expense when someone buys groceries for the room.',
         ),
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      itemCount: board.expenses.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final RoomExpense expense = board.expenses[index];
-        return RoomExpenseCard(
-          expense: expense,
-          payerName: board.displayNameOf(expense.payerUid),
-          shareLabel: _shareLabel(expense),
-          onDelete: () => onDelete(expense),
-        );
-      },
-    );
-  }
-}
-
-class _BalancesTab extends StatelessWidget {
-  const _BalancesTab({required this.board, required this.myUid});
-
-  final RoomBoardState board;
-  final String myUid;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<MemberBalance> balances = board.result.balances;
-    final List<SettlementTransfer> transfers = board.result.transfers;
-
-    if (balances.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 32),
-        child: DashboardMessage(
-          icon: Icons.balance_outlined,
-          title: 'No balances yet',
-          subtitle: 'Add an expense and everyone\'s share appears here.',
-        ),
-      );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+    return Column(
       children: [
-        if (transfers.isNotEmpty) ...[
-          const _SectionTitle('Settle up'),
-          const SizedBox(height: 10),
-          ...transfers.map(
-            (transfer) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: TransferCard(
-                transfer: transfer,
-                fromName: board.displayNameOf(transfer.fromUid),
-                toName: board.displayNameOf(transfer.toUid),
-                myUid: myUid,
-              ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: ValueListenableBuilder<String>(
+            valueListenable: _query,
+            builder: (context, query, _) => Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Search by day, e.g. "Wednesday" or "9 Mar"',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: query.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: _searchController.clear,
+                            ),
+                      filled: true,
+                      fillColor: AppColors.lightSurface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 0,
+                        horizontal: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: AppColors.lightBorder,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ValueListenableBuilder<DateTimeRange?>(
+                  valueListenable: _range,
+                  builder: (context, range, _) => IconButton.filledTonal(
+                    tooltip: 'Filter by date range',
+                    onPressed: _pickRange,
+                    icon: Icon(
+                      Icons.date_range_outlined,
+                      color: range == null
+                          ? AppColors.lightTextSecondary
+                          : AppColors.brandBlue,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
-        ] else ...[
-          const _AllSquare(),
-          const SizedBox(height: 14),
-        ],
-        const _SectionTitle('Everyone'),
-        const SizedBox(height: 10),
-        ...balances.map(
-          (balance) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: MemberBalanceCard(
-              balance: balance,
-              isMe: balance.uid == myUid,
-            ),
+        ),
+        Expanded(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_query, _range]),
+            builder: (context, _) {
+              final String query = _query.value;
+              final DateTimeRange? range = _range.value;
+              final List<RoomExpense> filtered = board.expenses
+                  .where(
+                    (expense) =>
+                        _matchesQuery(expense, query) &&
+                        _matchesRange(expense, range),
+                  )
+                  .toList();
+
+              final int rangeTotalPaise = filtered.fold(
+                0,
+                (sum, expense) => sum + expense.totalPaise,
+              );
+
+              return Column(
+                children: [
+                  if (range != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: InputChip(
+                              label: Text(
+                                '${_chipDateFormat.format(range.start)}'
+                                ' – ${_chipDateFormat.format(range.end)}',
+                              ),
+                              avatar: const Icon(Icons.date_range, size: 18),
+                              onDeleted: _clearRange,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            filtered.isEmpty
+                                ? 'No expenses'
+                                : '${filtered.length} · '
+                                      '${CurrencyFormatter.format(Money.toRupees(rangeTotalPaise))}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.brandNavy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(
+                    child: filtered.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 32),
+                            child: DashboardMessage(
+                              icon: Icons.search_off,
+                              title: 'No matching expenses',
+                              subtitle: query.isNotEmpty || range != null
+                                  ? 'Try a different day or date range.'
+                                  : 'Tap Add Expense when someone buys'
+                                        ' groceries for the room.',
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final RoomExpense expense = filtered[index];
+                              return RoomExpenseCard(
+                                expense: expense,
+                                payerName: board.displayNameOf(
+                                  expense.payerUid,
+                                ),
+                                shareLabel: _shareLabel(expense),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => RoomExpenseDetailScreen(
+                                      expense: expense,
+                                      members: board.members,
+                                    ),
+                                  ),
+                                ),
+                                onDelete: () => widget.onDelete(expense),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -357,54 +514,93 @@ class _BalancesTab extends StatelessWidget {
   }
 }
 
-class _AllSquare extends StatelessWidget {
-  const _AllSquare();
+/// Month-by-month history of the room, newest first.
+///
+/// Built from every expense the room has recorded rather than from the cycle
+/// documents, so a month's total is right as soon as it is spent instead of
+/// only once the month has been closed.
+class _HistoryTab extends StatefulWidget {
+  const _HistoryTab({
+    required this.roomId,
+    required this.board,
+    required this.myUid,
+  });
+
+  final String roomId;
+  final RoomBoardState board;
+  final String myUid;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.positiveAmount.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: const Row(
-        children: [
-          Icon(
-            Icons.check_circle_outline,
-            color: AppColors.positiveAmount,
-            size: 20,
-          ),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Everyone is square this month.',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.lightTextPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  State<_HistoryTab> createState() => _HistoryTabState();
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+class _HistoryTabState extends State<_HistoryTab> {
+  late final Stream<List<RoomExpense>> _allExpenses;
 
-  final String text;
+  @override
+  void initState() {
+    super.initState();
+    _allExpenses = context.read<RoomExpensesRepository?>()!.watchAllExpenses(
+      widget.roomId,
+    );
+  }
+
+  /// The reader's own position for a month, scoped to that month alone.
+  int _myNet(MonthSummary summary) {
+    final CycleSettlementResult result = RoomSettlementCalculator.calculate(
+      members: widget.board.members,
+      expenses: summary.expenses,
+      payments: const [],
+    );
+    return result.balanceOf(widget.myUid)?.netPaise ?? 0;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        color: AppColors.lightTextPrimary,
-      ),
+    return StreamBuilder<List<RoomExpense>>(
+      stream: _allExpenses,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _ErrorBody(message: '${snapshot.error}');
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final List<MonthSummary> months = MonthlyHistory.group(snapshot.data!);
+        if (months.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 32),
+            child: DashboardMessage(
+              icon: Icons.history_outlined,
+              title: 'No history yet',
+              subtitle:
+                  'Once expenses are added, each month appears here with '
+                  'its total and everyone\'s share.',
+            ),
+          );
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          itemCount: months.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            final MonthSummary summary = months[index];
+            return MonthSummaryCard(
+              summary: summary,
+              myNetPaise: _myNet(summary),
+              isCurrent: summary.cycleId == widget.board.cycleId,
+              onTap: () => MonthDetailSheet.show(
+                context,
+                summary: summary,
+                members: widget.board.members,
+                myUid: widget.myUid,
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

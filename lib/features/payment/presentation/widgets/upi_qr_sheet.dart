@@ -40,7 +40,7 @@ class UpiQrSheet extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'owes ${CurrencyFormatter.format(settlement.totalOwed)}',
+              'To Pay ${CurrencyFormatter.format(settlement.totalOwed)}',
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,

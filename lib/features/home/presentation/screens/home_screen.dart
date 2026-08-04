@@ -97,10 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) {
         return;
       }
-      AppSnackbar.showError(
-        context,
-        'Could not add friend: ${e.message}',
-      );
+      AppSnackbar.showError(context, 'Could not add friend: ${e.message}');
     }
   }
 

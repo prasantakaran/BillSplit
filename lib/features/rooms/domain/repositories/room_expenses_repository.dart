@@ -7,6 +7,13 @@ abstract class RoomExpensesRepository {
     required String cycleId,
   });
 
+  /// Every expense the room has ever recorded, newest first.
+  ///
+  /// The month-by-month history is built from these rather than from the
+  /// cycle documents, because a cycle only stores its total once it has been
+  /// closed — this way past months are accurate from the day they happen.
+  Stream<List<RoomExpense>> watchAllExpenses(String roomId);
+
   Future<void> addExpense({
     required String roomId,
     required RoomExpense expense,

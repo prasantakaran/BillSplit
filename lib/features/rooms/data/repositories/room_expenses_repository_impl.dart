@@ -30,6 +30,20 @@ class RoomExpensesRepositoryImpl implements RoomExpensesRepository {
   }
 
   @override
+  Stream<List<RoomExpense>> watchAllExpenses(String roomId) {
+    // Single-field ordering, so Firestore serves this from the automatic
+    // index — no composite index needed.
+    return _expenses(roomId)
+        .orderBy('spentAtMillis', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => RoomExpense.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  @override
   Future<void> addExpense({
     required String roomId,
     required RoomExpense expense,

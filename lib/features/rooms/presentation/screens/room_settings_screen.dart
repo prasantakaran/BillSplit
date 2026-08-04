@@ -264,62 +264,17 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
     String? Function(String?)? validator,
     bool allowEmpty = false,
   }) {
-    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-    final TextEditingController controller = TextEditingController(
-      text: initial,
-    );
-
     return showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.lightBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.lightTextPrimary,
-          ),
-        ),
-        content: Form(
-          key: formKey,
-          child: AppTextField(
-            controller: controller,
-            hint: hint,
-            prefixIcon: icon,
-            validator: validator,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AppColors.lightTextSecondary),
-            ),
-          ),
-          FilledButton(
-            onPressed: () {
-              final String value = controller.text.trim();
-              if (value.isEmpty && !allowEmpty) {
-                return;
-              }
-              if (!formKey.currentState!.validate()) {
-                return;
-              }
-              Navigator.of(dialogContext).pop(value);
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brandBlue,
-            ),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => _TextPromptDialog(
+        title: title,
+        hint: hint,
+        icon: icon,
+        initial: initial,
+        validator: validator,
+        allowEmpty: allowEmpty,
       ),
-    ).whenComplete(controller.dispose);
+    );
   }
 
   Future<bool> _confirm({
@@ -368,6 +323,92 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
       ),
     );
     return result ?? false;
+  }
+}
+
+class _TextPromptDialog extends StatefulWidget {
+  const _TextPromptDialog({
+    required this.title,
+    required this.hint,
+    required this.icon,
+    required this.initial,
+    required this.allowEmpty,
+    this.validator,
+  });
+
+  final String title;
+  final String hint;
+  final IconData icon;
+  final String initial;
+  final bool allowEmpty;
+  final String? Function(String?)? validator;
+
+  @override
+  State<_TextPromptDialog> createState() => _TextPromptDialogState();
+}
+
+class _TextPromptDialogState extends State<_TextPromptDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final String value = _controller.text.trim();
+    if (value.isEmpty && !widget.allowEmpty) {
+      return;
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.lightBackground,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text(
+        widget.title,
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.lightTextPrimary,
+        ),
+      ),
+      content: Form(
+        key: _formKey,
+        child: AppTextField(
+          controller: _controller,
+          hint: widget.hint,
+          prefixIcon: widget.icon,
+          validator: widget.validator,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) => _save(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.lightTextSecondary),
+          ),
+        ),
+        FilledButton(
+          onPressed: _save,
+          style: FilledButton.styleFrom(backgroundColor: AppColors.brandBlue),
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }
 

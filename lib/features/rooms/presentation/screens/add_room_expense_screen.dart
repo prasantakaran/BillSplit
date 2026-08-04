@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +13,7 @@ import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/app_top_bar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../scan/presentation/widgets/edit_field_decoration.dart';
+import '../../domain/models/member_balance.dart';
 import '../../domain/models/room_expense.dart';
 import '../../domain/models/room_member.dart';
 import '../../domain/money.dart';
@@ -24,9 +27,17 @@ import '../widgets/member_chip_selector.dart';
 /// Laid out the way the group already writes it down: the day, who paid, then
 /// the things that were bought with their prices.
 class AddRoomExpenseScreen extends StatefulWidget {
-  const AddRoomExpenseScreen({super.key, required this.members});
+  const AddRoomExpenseScreen({
+    super.key,
+    required this.members,
+    this.previousBalances = const [],
+  });
 
   final List<RoomMember> members;
+
+  /// Where everyone stood before this expense, so the save bar can show the
+  /// effect of adding it rather than just this expense's own split.
+  final List<MemberBalance> previousBalances;
 
   @override
   State<AddRoomExpenseScreen> createState() => _AddRoomExpenseScreenState();
@@ -60,6 +71,118 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
       initialDate: draft.spentAt,
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 1)),
+      builder: (context, child) {
+        return BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),
+          child: Transform.scale(
+            scale: 0.85,
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                datePickerTheme: DatePickerThemeData(
+                  backgroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  headerBackgroundColor: AppColors.brandNavy,
+                  headerForegroundColor: Colors.white,
+                  headerHeadlineStyle: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                  headerHelpStyle: const TextStyle(
+                    fontSize: 13,
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  weekdayStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.lightTextSecondary,
+                  ),
+                  dayStyle: const TextStyle(fontSize: 14),
+                  dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return Colors.white;
+                    }
+                    if (states.contains(WidgetState.disabled)) {
+                      return AppColors.lightTextSecondary;
+                    }
+                    return AppColors.lightTextPrimary;
+                  }),
+                  dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return AppColors.brandNavy;
+                    }
+                    return Colors.transparent;
+                  }),
+                  dayOverlayColor: WidgetStateProperty.all(
+                    AppColors.brandTeal.withValues(alpha: 0.08),
+                  ),
+                  todayForegroundColor: WidgetStateProperty.resolveWith((
+                    states,
+                  ) {
+                    if (states.contains(WidgetState.selected)) {
+                      return Colors.white;
+                    }
+                    return AppColors.brandNavy;
+                  }),
+                  todayBackgroundColor: WidgetStateProperty.resolveWith((
+                    states,
+                  ) {
+                    if (states.contains(WidgetState.selected)) {
+                      return AppColors.brandNavy;
+                    }
+                    return Colors.transparent;
+                  }),
+                  todayBorder: const BorderSide(
+                    color: AppColors.brandNavy,
+                    width: 1.5,
+                  ),
+                  yearForegroundColor: WidgetStateProperty.resolveWith((
+                    states,
+                  ) {
+                    if (states.contains(WidgetState.selected)) {
+                      return Colors.white;
+                    }
+                    return AppColors.brandNavy;
+                  }),
+                  yearBackgroundColor: WidgetStateProperty.resolveWith((
+                    states,
+                  ) {
+                    if (states.contains(WidgetState.selected)) {
+                      return AppColors.brandNavy;
+                    }
+                    return Colors.transparent;
+                  }),
+                  yearOverlayColor: WidgetStateProperty.all(
+                    AppColors.brandTeal.withValues(alpha: 0.08),
+                  ),
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 8,
+                  shadowColor: AppColors.brandTeal.withValues(alpha: 0.2),
+                  confirmButtonStyle: TextButton.styleFrom(
+                    foregroundColor: AppColors.brandNavy,
+                    textStyle: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                  cancelButtonStyle: TextButton.styleFrom(
+                    foregroundColor: AppColors.brandBlue,
+                    textStyle: const TextStyle(
+                      fontWeight: FontWeight.w500,
+                      fontSize: 14,
+                    ),
+                  ),
+                  dividerColor: Colors.transparent,
+                ),
+              ),
+              child: child!,
+            ),
+          ),
+        );
+      },
     );
     if (picked != null) {
       // Keep the time of day so several entries on one date stay in the
@@ -95,7 +218,10 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
       if (!mounted) {
         return;
       }
-      AppSnackbar.showError(context, 'Could not save the expense: ${e.message}');
+      AppSnackbar.showError(
+        context,
+        'Could not save the expense: ${e.message}',
+      );
     } finally {
       _isSaving.value = false;
     }
@@ -158,22 +284,14 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
                       ),
                     ),
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => draft.addItem(),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add item'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.brandBlue,
-                      ),
-                    ),
-                  ),
+                  _AddItemButton(onTap: () => draft.addItem()),
                 ],
               ),
             ),
             _SaveBar(
               draft: draft,
+              members: members,
+              previousBalances: widget.previousBalances,
               isSaving: _isSaving,
               onSave: () => _save(draft),
             ),
@@ -260,6 +378,56 @@ class _DateRow extends StatelessWidget {
                 Icons.edit_outlined,
                 size: 16,
                 color: AppColors.lightTextSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-width call to action for a new line — bigger than a text link since
+/// it is the primary way to build up the list of things bought.
+class _AddItemButton extends StatelessWidget {
+  const _AddItemButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.brandBlue.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: AppColors.brandBlue.withValues(alpha: 0.4),
+              width: 1.2,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.add_circle_outline,
+                size: 19,
+                color: AppColors.brandBlue,
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Add new item',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.brandBlue,
+                ),
               ),
             ],
           ),
@@ -367,15 +535,27 @@ class _ItemRowState extends State<_ItemRow> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            unassigned ? 'Shared by — nobody yet' : 'Shared by',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: unassigned
-                  ? AppColors.warning
-                  : AppColors.lightTextSecondary,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  unassigned ? 'Shared by — nobody yet' : 'Shared by',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: unassigned
+                        ? AppColors.warning
+                        : AppColors.lightTextSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              _PerHeadLine(
+                amountPaise: widget.item.amountPaise,
+                participantUids: widget.item.participantUids,
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           MemberChipSelector(
@@ -385,18 +565,14 @@ class _ItemRowState extends State<_ItemRow> {
             onToggle: (uid) =>
                 widget.draft.toggleItemParticipant(widget.item.id, uid),
           ),
-          _PerHeadLine(
-            amountPaise: widget.item.amountPaise,
-            participantUids: widget.item.participantUids,
-          ),
         ],
       ),
     );
   }
 }
 
-/// "₹10.00 each" under an item — the per-head arithmetic the group currently
-/// does by hand, using the same split the settlement will apply.
+/// "₹10.00 each" beside an item's "Shared by" label, using the same split
+/// the settlement will apply.
 class _PerHeadLine extends StatelessWidget {
   const _PerHeadLine({
     required this.amountPaise,
@@ -424,9 +600,10 @@ class _PerHeadLine extends StatelessWidget {
         : '$each each · ${share.oddCount} '
               'pays ${CurrencyFormatter.format(Money.toRupees(share.oddPerHeadPaise!))}';
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
+    return Flexible(
       child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
           const Icon(
             Icons.pie_chart_outline,
@@ -434,9 +611,11 @@ class _PerHeadLine extends StatelessWidget {
             color: AppColors.brandTeal,
           ),
           const SizedBox(width: 6),
-          Expanded(
+          Flexible(
             child: Text(
               text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -450,19 +629,31 @@ class _PerHeadLine extends StatelessWidget {
   }
 }
 
-class _SaveBar extends StatelessWidget {
+class _SaveBar extends StatefulWidget {
   const _SaveBar({
     required this.draft,
+    required this.members,
+    required this.previousBalances,
     required this.isSaving,
     required this.onSave,
   });
 
   final RoomExpenseDraft draft;
+  final List<RoomMember> members;
+  final List<MemberBalance> previousBalances;
   final ValueNotifier<bool> isSaving;
   final VoidCallback onSave;
 
   @override
+  State<_SaveBar> createState() => _SaveBarState();
+}
+
+class _SaveBarState extends State<_SaveBar> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final RoomExpenseDraft draft = widget.draft;
     final String? blocker = draft.validationMessage;
 
     return Container(
@@ -489,8 +680,25 @@ class _SaveBar extends StatelessWidget {
                   color: AppColors.brandNavy,
                 ),
               ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: _expanded
+                    ? 'Hide who pays and receives'
+                    : 'Show who pays and receives',
+                onPressed: () => setState(() => _expanded = !_expanded),
+                icon: Icon(
+                  _expanded ? Icons.expand_less : Icons.expand_more,
+                  color: AppColors.brandBlue,
+                ),
+              ),
             ],
           ),
+          if (_expanded)
+            _MemberProjections(
+              draft: draft,
+              members: widget.members,
+              previousBalances: widget.previousBalances,
+            ),
           if (blocker != null) ...[
             const SizedBox(height: 6),
             Align(
@@ -506,15 +714,142 @@ class _SaveBar extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           ValueListenableBuilder<bool>(
-            valueListenable: isSaving,
+            valueListenable: widget.isSaving,
             builder: (context, saving, _) => AppButton(
               label: 'Save Expense',
               isLoading: saving,
-              onPressed: draft.isValid ? onSave : null,
+              onPressed: draft.isValid ? widget.onSave : null,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Per member: their share of this expense, and where that leaves their
+/// overall balance once it's added on top of what the room already owed
+/// them.
+class _MemberProjections extends StatelessWidget {
+  const _MemberProjections({
+    required this.draft,
+    required this.members,
+    required this.previousBalances,
+  });
+
+  final RoomExpenseDraft draft;
+  final List<RoomMember> members;
+  final List<MemberBalance> previousBalances;
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, int> shares = {
+      for (final RoomMember member in members) member.uid: 0,
+    };
+    for (final RoomExpenseItem item in draft.items) {
+      final Map<String, int> itemShares = Money.splitPaise(
+        item.amountPaise,
+        item.participantUids,
+      );
+      for (final MapEntry<String, int> share in itemShares.entries) {
+        shares[share.key] = (shares[share.key] ?? 0) + share.value;
+      }
+    }
+
+    final Map<String, int> previousNet = {
+      for (final MemberBalance balance in previousBalances)
+        balance.uid: balance.netPaise,
+    };
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        children: [
+          const Divider(height: 1, color: AppColors.lightBorder),
+          const SizedBox(height: 8),
+          for (final RoomMember member in members)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _MemberProjectionRow(
+                member: member,
+                sharePaise: shares[member.uid] ?? 0,
+                previousNetPaise: previousNet[member.uid] ?? 0,
+                projectedNetPaise:
+                    (previousNet[member.uid] ?? 0) +
+                    (member.uid == draft.payerUid ? draft.totalPaise : 0) -
+                    (shares[member.uid] ?? 0),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberProjectionRow extends StatelessWidget {
+  const _MemberProjectionRow({
+    required this.member,
+    required this.sharePaise,
+    required this.previousNetPaise,
+    required this.projectedNetPaise,
+  });
+
+  final RoomMember member;
+  final int sharePaise;
+  final int previousNetPaise;
+  final int projectedNetPaise;
+
+  String _statusLabel(int netPaise) {
+    if (netPaise == 0) {
+      return 'Settled';
+    }
+    return netPaise > 0
+        ? 'To Receive ${CurrencyFormatter.format(Money.toRupees(netPaise))}'
+        : 'To Pay ${CurrencyFormatter.format(Money.toRupees(-netPaise))}';
+  }
+
+  Color _statusColor(int netPaise) {
+    if (netPaise == 0) {
+      return AppColors.lightTextSecondary;
+    }
+    return netPaise > 0 ? AppColors.positiveAmount : AppColors.negativeAmount;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            member.displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.lightTextPrimary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            'Share ${CurrencyFormatter.format(Money.toRupees(sharePaise))}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.lightTextSecondary,
+            ),
+          ),
+        ),
+        Text(
+          _statusLabel(projectedNetPaise),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: _statusColor(projectedNetPaise),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -42,7 +42,7 @@ class AssignFooter extends StatelessWidget {
             title: 'Calculate Split',
             description:
                 'Once every item is assigned, tap here to see who '
-                'owes what.',
+                'pays what.',
             icon: Icons.calculate_outlined,
             child: AppButton(
               label: 'Calculate Split',

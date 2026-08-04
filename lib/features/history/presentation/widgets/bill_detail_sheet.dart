@@ -151,7 +151,7 @@ class _BillDetailSheetState extends State<BillDetailSheet> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Who owed what',
+                  'Who pays what',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: AppColors.lightTextPrimary,

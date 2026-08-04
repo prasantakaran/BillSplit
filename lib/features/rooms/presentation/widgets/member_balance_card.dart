@@ -24,7 +24,7 @@ class MemberBalanceCard extends StatelessWidget {
         : (net > 0 ? AppColors.positiveAmount : AppColors.negativeAmount);
     final String status = net == 0
         ? 'Settled'
-        : (net > 0 ? 'is owed' : 'owes');
+        : (net > 0 ? 'To Receive' : 'To Pay');
 
     return Container(
       padding: const EdgeInsets.all(16),
