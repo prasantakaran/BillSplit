@@ -198,9 +198,11 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             HomeHeader(
               welcomeName: user?.displayName ?? user?.email ?? 'there',
+              uid: user?.uid ?? '',
               onScanTap: () => _push(const ScanScreen()),
               onSearchChanged: (value) => _searchQuery.value = value,
               onSeeAllTap: () => _push(const FriendsScreen()),
+              onOpenRoomsTab: () => _tabIndex.value = 1,
             ),
             Expanded(
               child: StreamBuilder<List<Friend>>(

@@ -4,21 +4,29 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/showcase_keys.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/show_case_widget.dart';
+import 'home_room_tile.dart';
 import 'scan_bill_card.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
     super.key,
     required this.welcomeName,
+    required this.uid,
     required this.onScanTap,
     required this.onSearchChanged,
     required this.onSeeAllTap,
+    required this.onOpenRoomsTab,
   });
 
   final String welcomeName;
+
+  /// Scopes the pinned-room choice to the signed-in account.
+  final String uid;
+
   final VoidCallback onScanTap;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onSeeAllTap;
+  final VoidCallback onOpenRoomsTab;
 
   @override
   Widget build(BuildContext context) {
@@ -45,15 +53,29 @@ class HomeHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          AppShowcase(
-            showcaseKey: ShowcaseKeys.homeScanCard,
-            group: ShowcaseKeys.homeGroup,
-            title: 'Scan a Bill',
-            description:
-                'Snap or upload a receipt — BillSplit reads the '
-                'items for you automatically.',
-            icon: Icons.document_scanner_outlined,
-            child: ScanBillCard(onTap: onScanTap),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: AppShowcase(
+                  showcaseKey: ShowcaseKeys.homeScanCard,
+                  group: ShowcaseKeys.homeGroup,
+                  title: 'Scan a Bill',
+                  description:
+                      'Snap or upload a receipt — BillSplit reads the '
+                      'items for you automatically.',
+                  icon: Icons.document_scanner_outlined,
+                  child: ScanBillCard(onTap: onScanTap),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: HomeRoomTile(
+                  uid: uid,
+                  onOpenRoomsTab: onOpenRoomsTab,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           AppTextField(
