@@ -14,7 +14,14 @@ Future<void> bootstrap(AppFlavor flavor) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   AppShowcaseService.registerShowcaseView();
   // Before runApp so a cold start from tapping a notification can pick the
-  // payload up rather than losing it.
-  await LocalNotificationService.instance.init();
+  // payload up rather than losing it. Guarded because anything thrown here
+  // happens before runApp, so it takes the whole app down to a blank screen —
+  // which is exactly what a missing notification icon did in release builds.
+  // Losing notifications is bad; losing the app is worse.
+  try {
+    await LocalNotificationService.instance.init();
+  } catch (e, stack) {
+    debugPrint('Notification setup failed, continuing without it: $e\n$stack');
+  }
   runApp(const BillSplitApp());
 }

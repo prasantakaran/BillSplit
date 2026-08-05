@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resources referenced only by name at runtime, never from XML or code the
+     resource shrinker can see. Without this, `isShrinkResources = true` drops
+     them from the release APK and the lookup fails at runtime.
+
+     - @mipmap/ic_launcher: passed as the string '@mipmap/ic_launcher' to
+       AndroidInitializationSettings in LocalNotificationService.init(). The
+       manifest points android:icon at @drawable/logo instead, so nothing else
+       in the build references ic_launcher.
+     - @drawable/logo: referenced from the manifest, so it survives on its own;
+       listed here so a future manifest change cannot silently strip it. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@mipmap/ic_launcher,@drawable/logo" />

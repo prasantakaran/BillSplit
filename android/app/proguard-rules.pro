@@ -21,6 +21,32 @@
 # Keep annotated model/serialization classes used via reflection.
 -keepattributes Signature
 -keepattributes *Annotation*
+-keepattributes InnerClasses,EnclosingMethod
 -keepclassmembers class * {
     @com.google.firebase.firestore.PropertyName <methods>;
 }
+
+# --- Credential Manager (google_sign_in 7.x) ---
+# google_sign_in now authenticates through androidx.credentials, which loads its
+# Play Services provider reflectively. The rules shipped with
+# credentials-play-services-auth only keep CredentialProviderPlayServicesImpl,
+# not the controllers it dispatches to.
+# https://developer.android.com/identity/sign-in/credential-manager
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+    *;
+}
+
+# --- flutter_local_notifications ---
+# The plugin persists notification/isolate state with Gson, which matches on
+# field names — renaming them silently breaks tap handling and rescheduling.
+# Required by the plugin's own README when minification is on.
+-keep class com.dexterous.** { *; }
+
+# Gson reflects over generic types; without these the type tokens erase.
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+-dontwarn sun.misc.**
