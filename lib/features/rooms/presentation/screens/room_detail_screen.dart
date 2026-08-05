@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,8 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../home/presentation/widgets/dashboard_message.dart';
+import '../../../notifications/domain/models/app_notification.dart';
+import '../../../notifications/domain/repositories/notifications_repository.dart';
 import '../../domain/models/room_expense.dart';
 import '../../domain/models/room_member.dart';
 import '../../domain/money.dart';
@@ -81,10 +85,22 @@ class _RoomDetailView extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => AddRoomExpenseScreen(
           members: members,
+          roomName: roomName,
           previousBalances: board.result.balances,
         ),
       ),
     );
+  }
+
+  /// The name the other members will see. The room profile wins over the
+  /// Google account name, because that is the name they already know.
+  static String _actorName(List<RoomMember> members, AppUser? user) {
+    for (final RoomMember member in members) {
+      if (member.uid == user?.uid && member.displayName.trim().isNotEmpty) {
+        return member.displayName;
+      }
+    }
+    return user?.displayName ?? 'Someone';
   }
 
   Future<void> _deleteExpense(
@@ -140,10 +156,37 @@ class _RoomDetailView extends StatelessWidget {
       return;
     }
 
+    // Everything the fan-out needs is read up front, so nothing touches
+    // `context` after the await.
+    final NotificationsRepository? notifications = context
+        .read<NotificationsRepository?>();
+    final List<RoomMember> members = board.activeMembers;
+    final String actorName = _actorName(
+      members,
+      context.read<AppUser?>(),
+    );
+
     try {
       await context.read<RoomExpensesRepository?>()!.deleteExpense(
         roomId: roomId,
         expenseId: expense.id,
+      );
+      // The delete is committed; a failed fan-out is logged and dropped rather
+      // than reported as a failed delete.
+      unawaited(
+        notifications
+            ?.notifyRoomEvent(
+              type: NotificationType.expenseDeleted,
+              roomId: roomId,
+              roomName: roomName,
+              actorName: actorName,
+              recipientUids: members.map((m) => m.uid).toList(),
+              amountPaise: expense.totalPaise,
+            )
+            .catchError(
+              (Object e) =>
+                  debugPrint('Expense deleted, notification failed: $e'),
+            ),
       );
     } on DataException catch (e) {
       if (!context.mounted) {

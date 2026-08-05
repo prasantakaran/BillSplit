@@ -14,6 +14,25 @@ service cloud.firestore {
       match /bills/{billId} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }
+
+      // Room activity inbox. Unlike everything else under users/{uid}, these
+      // are written by *other* people — the member whose device made the
+      // change fans the notification out, because there is no server to do it.
+      //
+      // Two things keep that safe: actorUid must be the caller's own uid, so
+      // nobody can post as someone else, and both parties must belong to the
+      // named room, so a stranger cannot reach an inbox at all. The room is
+      // fetched once; reusing isRoomMember() here would cost a second get().
+      match /notifications/{notificationId} {
+        allow read, update, delete: if request.auth != null
+          && request.auth.uid == uid;
+
+        allow create: if request.auth != null
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.roomId is string
+          && get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId))
+               .data.memberUids.hasAll([request.auth.uid, uid]);
+      }
     }
 
     // Membership is defined by the memberUids array on the room document.

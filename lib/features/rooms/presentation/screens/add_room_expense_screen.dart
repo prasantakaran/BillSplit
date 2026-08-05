@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,8 @@ import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/app_top_bar.dart';
 import '../../../auth/domain/entities/app_user.dart';
+import '../../../notifications/domain/models/app_notification.dart';
+import '../../../notifications/domain/repositories/notifications_repository.dart';
 import '../../../scan/presentation/widgets/edit_field_decoration.dart';
 import '../../domain/models/member_balance.dart';
 import '../../domain/models/room_expense.dart';
@@ -30,10 +33,15 @@ class AddRoomExpenseScreen extends StatefulWidget {
   const AddRoomExpenseScreen({
     super.key,
     required this.members,
+    required this.roomName,
     this.previousBalances = const [],
   });
 
   final List<RoomMember> members;
+
+  /// Titles the notification the other members receive, so someone in several
+  /// rooms can tell which one this was.
+  final String roomName;
 
   /// Where everyone stood before this expense, so the save bar can show the
   /// effect of adding it rather than just this expense's own split.
@@ -45,6 +53,7 @@ class AddRoomExpenseScreen extends StatefulWidget {
 
 class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
   late final RoomExpensesRepository _repository;
+  late final NotificationsRepository? _notifications;
   final ValueNotifier<bool> _isSaving = ValueNotifier<bool>(false);
 
   /// Leads with the day name — that is how entries are recognised in the list.
@@ -54,6 +63,7 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
   void initState() {
     super.initState();
     _repository = context.read<RoomExpensesRepository?>()!;
+    _notifications = context.read<NotificationsRepository?>();
   }
 
   @override
@@ -199,16 +209,58 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
     }
   }
 
+  /// Tells the rest of the room, without making the save depend on it.
+  ///
+  /// The expense is already committed by this point, so a failed fan-out is
+  /// logged and dropped — losing a notification is far better than making a
+  /// saved expense look like it failed.
+  void _notifyOthers(String actorName, String roomId, RoomExpense expense) {
+    final NotificationsRepository? notifications = _notifications;
+    if (notifications == null) {
+      return;
+    }
+    unawaited(
+      notifications
+          .notifyRoomEvent(
+            type: NotificationType.expenseAdded,
+            roomId: roomId,
+            roomName: widget.roomName,
+            actorName: actorName,
+            recipientUids: _activeMembers.map((m) => m.uid).toList(),
+            amountPaise: expense.totalPaise,
+            description: expense.description,
+          )
+          .catchError(
+            (Object e) => debugPrint('Expense saved, notification failed: $e'),
+          ),
+    );
+  }
+
+  /// The name the other members will see. The room profile wins over the
+  /// Google account name, because that is the name they already know.
+  String _actorName(AppUser? user) {
+    for (final RoomMember member in widget.members) {
+      if (member.uid == user?.uid && member.displayName.trim().isNotEmpty) {
+        return member.displayName;
+      }
+    }
+    return user?.displayName ?? 'Someone';
+  }
+
   Future<void> _save(RoomExpenseDraft draft) async {
-    final String? uid = context.read<AppUser?>()?.uid;
+    // Read up front so nothing touches `context` after the await.
+    final AppUser? user = context.read<AppUser?>();
+    final String? uid = user?.uid;
     if (uid == null || !draft.isValid) {
       return;
     }
+    final String actorName = _actorName(user);
 
     _isSaving.value = true;
     try {
       final RoomExpense expense = draft.toExpense(createdByUid: uid);
       await _repository.addExpense(roomId: draft.roomId, expense: expense);
+      _notifyOthers(actorName, draft.roomId, expense);
       if (!mounted) {
         return;
       }

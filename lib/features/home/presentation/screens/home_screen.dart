@@ -17,6 +17,7 @@ import '../../../friends/domain/repositories/friends_repository.dart';
 import '../../../friends/presentation/screens/friends_screen.dart';
 import '../../../friends/presentation/widgets/add_friend_dialog.dart';
 import '../../../history/presentation/screens/history_screen.dart';
+import '../../../notifications/presentation/widgets/notification_bell.dart';
 import '../../../rooms/presentation/screens/rooms_screen.dart';
 import '../../../scan/presentation/screens/scan_screen.dart';
 import '../widgets/filtered_friends_list.dart';
@@ -164,6 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppTopBar(
         title: 'BillSplit',
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),

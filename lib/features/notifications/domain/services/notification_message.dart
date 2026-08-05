@@ -1,0 +1,35 @@
+import '../../../../core/utils/currency_formatter.dart';
+import '../../../rooms/domain/money.dart';
+import '../models/app_notification.dart';
+
+/// Turns an [AppNotification] into the two lines Android shows.
+///
+/// Kept free of Flutter and Firestore so the wording can be tested directly.
+abstract final class NotificationMessage {
+  /// The room is the title — it is what tells someone in three rooms which one
+  /// this is about.
+  static String title(AppNotification notification) =>
+      notification.roomName.isEmpty ? 'Room activity' : notification.roomName;
+
+  static String body(AppNotification notification) {
+    final String who = notification.actorName.trim().isEmpty
+        ? 'Someone'
+        : notification.actorName.trim();
+    final String amount = CurrencyFormatter.format(
+      Money.toRupees(notification.amountPaise),
+    );
+
+    switch (notification.type) {
+      case NotificationType.expenseAdded:
+        final String what = notification.description.trim();
+        // Items are optional on an expense, so the description is often empty.
+        return what.isEmpty
+            ? '$who added $amount'
+            : '$who added $amount · $what';
+      case NotificationType.expenseDeleted:
+        return '$who deleted an expense of $amount';
+      case NotificationType.unknown:
+        return '$who updated this room';
+    }
+  }
+}
