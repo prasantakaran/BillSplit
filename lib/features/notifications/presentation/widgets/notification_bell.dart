@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../providers/notification_inbox_state.dart';
 import '../screens/notifications_screen.dart';
 
@@ -13,9 +14,7 @@ class NotificationBell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int unread = context
-        .watch<NotificationInboxState>()
-        .unreadCount;
+    final int unread = context.watch<NotificationInboxState>().unreadCount;
 
     return IconButton(
       tooltip: 'Activity',
@@ -35,7 +34,7 @@ class NotificationBell extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 16),
                 decoration: BoxDecoration(
                   color: AppColors.negativeAmount,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: AppRadii.badge,
                 ),
                 child: Text(
                   unread > 9 ? '9+' : '$unread',

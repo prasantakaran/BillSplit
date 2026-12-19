@@ -15,24 +15,83 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }
 
-      // Room activity inbox. Unlike everything else under users/{uid}, these
-      // are written by *other* people — the member whose device made the
-      // change fans the notification out, because there is no server to do it.
-      //
-      // Two things keep that safe: actorUid must be the caller's own uid, so
-      // nobody can post as someone else, and both parties must belong to the
-      // named room, so a stranger cannot reach an inbox at all. The room is
-      // fetched once; reusing isRoomMember() here would cost a second get().
-      match /notifications/{notificationId} {
-        allow read, update, delete: if request.auth != null
-          && request.auth.uid == uid;
-
-        allow create: if request.auth != null
-          && request.resource.data.actorUid == request.auth.uid
-          && request.resource.data.roomId is string
-          && get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId))
-               .data.memberUids.hasAll([request.auth.uid, uid]);
+      match /devices/{installation} {
+        function owner() {
+          return request.auth != null && request.auth.uid == uid;
+        }
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 0
+          && request.resource.data.token.size() <= 4096
+          && request.resource.data.platform == 'android'
+          && request.resource.data.updatedAt == request.time;
       }
+
+      // Only the sender creates entries. An inbox owner can read, dismiss or
+      // mark an entry read, including entries saved before this migration.
+      match /notifications/{id} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read == true;
+      }
+    }
+
+    // Only the trusted server can list, lease or finish events. The app must
+    // commit each event alongside the actual expense mutation it describes.
+    match /roomPushEvents/{eventId} {
+      function matchesChange(e) {
+        let path = /databases/$(database)/documents/rooms/$(e.roomId)/expenses/$(e.expenseId);
+        return (e.type == 'expenseDeleted'
+            && exists(path) && !existsAfter(path)
+            && get(path).data.amountPaise == e.amountPaise
+            && e.description == '')
+          || ((e.type == 'expenseAdded' && !exists(path)
+               || e.type == 'expenseEdited' && exists(path)
+                 && get(path).data.get('activityId', '') != eventId)
+            && getAfter(path).data.activityId == eventId
+            && getAfter(path).data.amountPaise == e.amountPaise
+            && getAfter(path).data.description == e.description);
+      }
+      function validEvent(e) {
+        return e.keys().hasOnly(['roomId', 'expenseId', 'actorUid', 'type',
+            'amountPaise', 'description', 'createdAt', 'availableAt'])
+          && e.actorUid == request.auth.uid
+          && e.roomId is string && e.roomId.matches('[a-zA-Z0-9_-]{1,128}')
+          && e.expenseId is string && e.expenseId.matches('[a-zA-Z0-9_-]{1,128}')
+          && e.amountPaise is int && e.description is string
+          && e.createdAt == request.time && e.availableAt == request.time
+          && isRoomMember(e.roomId) && matchesChange(e);
+      }
+      allow create: if request.auth != null && eventId.matches('[a-zA-Z0-9]{20}')
+        && validEvent(request.resource.data);
+    }
+
+    // The receiver submits a request. Only the trusted service can post a
+    // receipt or reversal after checking the current transfer in a transaction.
+    match /roomPaymentRequests/{id} {
+      function validReceipt(p) {
+        return p.keys().hasOnly(['roomId', 'cycleId', 'fromUid', 'toUid',
+            'amountPaise', 'expectedPaise', 'expectedCount', 'method', 'note',
+            'reversalOf', 'queuedAt'])
+          && p.toUid == request.auth.uid && p.fromUid != p.toUid
+          && p.roomId is string && p.roomId.matches('[a-zA-Z0-9_-]{1,128}')
+          && isRoomMember(p.roomId)
+          && p.cycleId is string && p.cycleId.matches('[0-9]{4}-(0[1-9]|1[0-2])')
+          && p.fromUid is string && p.fromUid.size() > 0 && p.fromUid.size() <= 128
+          && p.amountPaise is int && p.amountPaise > 0
+          && p.expectedPaise is int && p.amountPaise <= p.expectedPaise
+          && p.expectedCount is int && p.expectedCount >= 0
+          && p.method in ['cash', 'upi', 'other']
+          && p.note is string && p.note.size() <= 200
+          && p.reversalOf is string && p.reversalOf.size() <= 128
+          && p.queuedAt == request.time;
+      }
+      allow create: if request.auth != null && id.matches('[a-zA-Z0-9]{20}')
+        && validReceipt(request.resource.data);
+      allow get: if request.auth != null && resource.data.toUid == request.auth.uid;
     }
 
     // Membership is defined by the memberUids array on the room document.
@@ -112,7 +171,7 @@ service cloud.firestore {
       }
 
       match /payments/{paymentId} {
-        allow read, write: if isRoomMember(roomId);
+        allow read: if isRoomMember(roomId);
       }
 
       match /cycles/{cycleId} {

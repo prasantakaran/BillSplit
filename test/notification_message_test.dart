@@ -60,6 +60,15 @@ void main() {
       );
     });
 
+    test('reads as a correction for an edit, with the new amount', () {
+      expect(
+        NotificationMessage.body(
+          _notification(type: NotificationType.expenseEdited),
+        ),
+        'Prasanta corrected an expense to ₹450.00 · Groceries',
+      );
+    });
+
     test('reads as a removal for a delete', () {
       expect(
         NotificationMessage.body(

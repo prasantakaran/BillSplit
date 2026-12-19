@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/models/bill_item.dart';
 import '../../../../core/models/friend.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/providers/bill_flow_state.dart';
 
@@ -28,7 +29,7 @@ class AssignItemCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(
           color: item.isAssigned ? AppColors.brandTeal : AppColors.lightBorder,
         ),

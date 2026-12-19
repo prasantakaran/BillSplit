@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/models/settlement_transfer.dart';
 import '../../domain/money.dart';
@@ -39,7 +40,7 @@ class TransferCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(
           color: iPay || iReceive
               ? accent.withValues(alpha: 0.35)

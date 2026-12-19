@@ -29,6 +29,13 @@ class RoomExpenseDraft extends ChangeNotifier {
   /// Who gets pre-ticked on a newly added row — everyone, by default.
   List<String> _defaultParticipants = const [];
 
+  /// The entry being corrected, when the draft was opened from one that is
+  /// already saved. Null while adding.
+  RoomExpense? _editing;
+
+  /// True when saving should replace an existing entry rather than add one.
+  bool get isEditing => _editing != null;
+
   String get roomId => _roomId;
   String get cycleId => _cycleId;
   List<String> get memberUids => List.unmodifiable(_memberUids);
@@ -77,8 +84,59 @@ class RoomExpenseDraft extends ChangeNotifier {
     _spentAt = DateTime.now();
     _payerUid = payerUid;
     _source = RoomExpenseSource.manual;
+    _editing = null;
     // Open on a usable row rather than an empty screen.
     _items = [_newItem()];
+    notifyListeners();
+  }
+
+  /// Loads an entry that is already saved back into the draft, so a wrong
+  /// price or the wrong payer can be corrected.
+  ///
+  /// Everything that identifies the entry — its id, cycle, source, recurring
+  /// link and original author — is held aside and put back by [toExpense], so
+  /// a correction stays the same entry instead of becoming a second one.
+  void startEditing({
+    required String roomId,
+    required List<String> memberUids,
+    required RoomExpense expense,
+  }) {
+    _roomId = roomId;
+    _cycleId = expense.cycleId;
+    _memberUids = memberUids;
+    _defaultParticipants = List<String>.of(memberUids);
+    _spentAt = expense.spentAt;
+    _payerUid = expense.payerUid;
+    _source = expense.source;
+    _editing = expense;
+
+    // An expense-level participant list is what a row falls back to when it
+    // names nobody, so spelling it out per row here keeps the split exactly
+    // as it was while making every row independently editable.
+    final List<String> inherited = expense.participantUids.isNotEmpty
+        ? List<String>.of(expense.participantUids)
+        : List<String>.of(memberUids);
+
+    _items = expense.isItemised
+        ? expense.items
+              .map(
+                (item) => item.participantUids.isEmpty
+                    ? item.copyWith(participantUids: inherited)
+                    : item.copyWith(
+                        participantUids: List<String>.of(item.participantUids),
+                      ),
+              )
+              .toList()
+        // A flat expense has no rows to show, so it opens as a single row
+        // holding the whole amount — the same split, now editable.
+        : [
+            RoomExpenseItem(
+              id: _uuid.v4(),
+              name: expense.description,
+              amountPaise: expense.totalPaise,
+              participantUids: inherited,
+            ),
+          ];
     notifyListeners();
   }
 
@@ -144,6 +202,22 @@ class RoomExpenseDraft extends ChangeNotifier {
         .where((n) => n.isNotEmpty)
         .join(', ');
 
+    final RoomExpense? editing = _editing;
+    if (editing != null) {
+      // copyWith carries the identity fields over untouched, so the entry
+      // keeps its id, cycle, source and the person who first recorded it.
+      return editing.copyWith(
+        spentAt: _spentAt,
+        payerUid: _payerUid,
+        description: itemNames,
+        amountPaise: totalPaise,
+        // Every row now names its own people, so an expense-level list would
+        // only be a stale second opinion on the same split.
+        participantUids: const [],
+        items: _items,
+      );
+    }
+
     return RoomExpense(
       id: _uuid.v4(),
       cycleId: _cycleId,
@@ -166,6 +240,7 @@ class RoomExpenseDraft extends ChangeNotifier {
     _payerUid = '';
     _items = [];
     _source = RoomExpenseSource.manual;
+    _editing = null;
     notifyListeners();
   }
 

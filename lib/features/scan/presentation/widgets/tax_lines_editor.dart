@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/models/tax_line.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../shared/providers/bill_flow_state.dart';
 import 'edit_field_decoration.dart';
 
@@ -39,9 +40,7 @@ class TaxLinesEditor extends StatelessWidget {
           label: const Text('Add tax / charge'),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(44),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.control),
           ),
         ),
       ],

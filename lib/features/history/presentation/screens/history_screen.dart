@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/exceptions/data_exception.dart';
 import '../../../../core/models/bill.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/app_top_bar.dart';
 import '../../domain/repositories/bills_repository.dart';
@@ -81,9 +82,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               data: Theme.of(context).copyWith(
                 datePickerTheme: DatePickerThemeData(
                   backgroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(5),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: AppRadii.badge),
                   headerBackgroundColor: AppColors.brandNavy,
                   headerForegroundColor: Colors.white,
                   headerHeadlineStyle: const TextStyle(
@@ -209,10 +208,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       if (!mounted) {
         return;
       }
-      AppSnackbar.showError(
-        context,
-        'Could not delete bill: ${e.message}',
-      );
+      AppSnackbar.showError(context, 'Could not delete bill: ${e.message}');
     }
   }
 
@@ -221,9 +217,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       context: context,
       backgroundColor: AppColors.lightBackground,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheet),
       builder: (context) =>
           BillDetailSheet(bill: bill, dateFormat: _dateFormat),
     );
@@ -269,7 +263,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       horizontal: 12,
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadii.control,
                       borderSide: const BorderSide(
                         color: AppColors.lightBorder,
                       ),

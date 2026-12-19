@@ -178,6 +178,186 @@ void main() {
     });
   });
 
+  group('RoomExpenseDraft — correcting a saved entry', () {
+    RoomExpense saved({
+      List<RoomExpenseItem> items = const [],
+      List<String> participantUids = const [],
+      int amountPaise = 0,
+      String description = '',
+    }) {
+      return RoomExpense(
+        id: 'expense-1',
+        cycleId: '2026-07',
+        spentAt: DateTime(2026, 7, 29, 21, 33),
+        payerUid: p,
+        description: description,
+        amountPaise: amountPaise,
+        participantUids: participantUids,
+        items: items,
+        source: RoomExpenseSource.scan,
+        createdByUid: s,
+      );
+    }
+
+    RoomExpenseDraft editing(RoomExpense expense) {
+      return RoomExpenseDraft()
+        ..startEditing(
+          roomId: 'room-1',
+          memberUids: const [p, s],
+          expense: expense,
+        );
+    }
+
+    test('opens on the saved day, payer and rows', () {
+      final RoomExpenseDraft draft = editing(
+        saved(
+          description: 'Muri, Dudh',
+          items: const [
+            RoomExpenseItem(
+              id: 'item-1',
+              name: 'Muri',
+              amountPaise: 6000,
+              participantUids: [p, s],
+            ),
+            RoomExpenseItem(
+              id: 'item-2',
+              name: 'Dudh',
+              amountPaise: 1000,
+              participantUids: [p],
+            ),
+          ],
+        ),
+      );
+
+      expect(draft.isEditing, isTrue);
+      expect(draft.spentAt, DateTime(2026, 7, 29, 21, 33));
+      expect(draft.payerUid, p);
+      expect(draft.items, hasLength(2));
+      expect(draft.items.last.participantUids, [p]);
+      expect(draft.totalPaise, 7000);
+      expect(draft.isValid, isTrue);
+    });
+
+    test('replaces the same entry rather than adding a corrected copy', () {
+      final RoomExpense original = saved(
+        description: 'Muri',
+        items: const [
+          RoomExpenseItem(
+            id: 'item-1',
+            name: 'Muri',
+            amountPaise: 6000,
+            participantUids: [p, s],
+          ),
+        ],
+      );
+      final RoomExpenseDraft draft = editing(original);
+
+      // The 60 should have been 80, and Sayak actually paid.
+      draft
+        ..updateItem('item-1', amount: 80)
+        ..setPayer(s);
+
+      final RoomExpense corrected = draft.toExpense(createdByUid: p);
+
+      expect(corrected.id, 'expense-1');
+      expect(corrected.cycleId, '2026-07');
+      expect(corrected.totalPaise, 8000);
+      expect(corrected.payerUid, s);
+      // Identity stays with the original entry: who first recorded it, and
+      // where it came from.
+      expect(corrected.createdByUid, s);
+      expect(corrected.source, RoomExpenseSource.scan);
+    });
+
+    test('reopens a flat expense as one editable row, split unchanged', () {
+      final RoomExpense flat = saved(
+        description: 'Gas cylinder',
+        amountPaise: 90000,
+        participantUids: const [p, s],
+      );
+      final RoomExpenseDraft draft = editing(flat);
+
+      expect(draft.items, hasLength(1));
+      expect(draft.items.single.name, 'Gas cylinder');
+      expect(draft.items.single.amountPaise, 90000);
+      expect(draft.items.single.participantUids, [p, s]);
+
+      final RoomExpense corrected = draft.toExpense(createdByUid: p);
+
+      final CycleSettlementResult result = RoomSettlementCalculator.calculate(
+        members: _pair,
+        expenses: [corrected],
+        payments: const [],
+      );
+      expect(result.balanceOf(p)!.owedPaise, 45000);
+      expect(result.balanceOf(s)!.owedPaise, 45000);
+    });
+
+    test('spells out the rows that inherited the expense participants', () {
+      final RoomExpenseDraft draft = editing(
+        saved(
+          participantUids: const [s],
+          items: const [
+            RoomExpenseItem(id: 'item-1', name: 'Dudh', amountPaise: 1000),
+          ],
+        ),
+      );
+
+      // The row named nobody, so it fell back to the expense — that fallback
+      // is now on the row itself, where it can be edited.
+      expect(draft.items.single.participantUids, [s]);
+      expect(draft.allItemsAssigned, isTrue);
+
+      final RoomExpense corrected = draft.toExpense(createdByUid: p);
+      expect(corrected.participantUids, isEmpty);
+      expect(corrected.items.single.participantUids, [s]);
+    });
+
+    test('starting a new entry afterwards is no longer an edit', () {
+      final RoomExpenseDraft draft = editing(
+        saved(
+          items: const [
+            RoomExpenseItem(
+              id: 'item-1',
+              name: 'Muri',
+              amountPaise: 6000,
+              participantUids: [p],
+            ),
+          ],
+        ),
+      );
+      expect(draft.isEditing, isTrue);
+
+      draft.startNewExpense(
+        roomId: 'room-1',
+        cycleId: '2026-08',
+        memberUids: const [p, s],
+        payerUid: p,
+      );
+
+      expect(draft.isEditing, isFalse);
+      draft.updateItem(draft.items.first.id, name: 'Doi', amount: 20);
+      expect(draft.toExpense(createdByUid: p).id, isNot('expense-1'));
+    });
+
+    test('reset clears the edit, so the next save adds', () {
+      final RoomExpenseDraft draft = editing(
+        saved(
+          items: const [
+            RoomExpenseItem(
+              id: 'item-1',
+              name: 'Muri',
+              amountPaise: 6000,
+              participantUids: [p],
+            ),
+          ],
+        ),
+      )..reset();
+
+      expect(draft.isEditing, isFalse);
+    });
+  });
+
   group('RoomExpenseDraft — lifecycle', () {
     test('removing a row drops it from the total', () {
       final RoomExpenseDraft draft = _draft();

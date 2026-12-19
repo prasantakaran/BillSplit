@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/bill.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
 
 class BillCard extends StatelessWidget {
@@ -22,14 +23,14 @@ class BillCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.lightSurface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppRadii.panel,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppRadii.panel,
             border: Border.all(color: AppColors.lightBorder),
           ),
           child: Row(
@@ -39,7 +40,7 @@ class BillCard extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: AppColors.brandBlue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadii.control,
                 ),
                 child: const Icon(
                   Icons.receipt_long,

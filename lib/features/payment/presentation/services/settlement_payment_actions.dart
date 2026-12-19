@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/settlement.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/upi_link_builder.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../data/services/native_url_launcher_service.dart';
@@ -82,9 +83,7 @@ class SettlementPaymentActions {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.lightBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheet),
       builder: (context) => SizedBox(
         width: double.infinity,
         child: UpiQrSheet(

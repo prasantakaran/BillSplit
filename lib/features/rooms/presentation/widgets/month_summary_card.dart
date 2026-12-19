@@ -1,169 +1,144 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../domain/money.dart';
-import '../../domain/services/monthly_history.dart';
+import '../../domain/services/month_report.dart';
+import 'history_style.dart';
+import 'month_payments.dart';
 
-/// One month in the History tab: what the room spent, and where the reader
-/// stood that month.
 class MonthSummaryCard extends StatelessWidget {
   const MonthSummaryCard({
     super.key,
-    required this.summary,
-    required this.myNetPaise,
+    required this.roomId,
+    required this.report,
+    required this.myUid,
     required this.onTap,
-    this.isCurrent = false,
+    required this.isCurrent,
   });
 
-  final MonthSummary summary;
-
-  /// The reader's own position for this month: positive means owed.
-  final int myNetPaise;
-
+  final String roomId;
+  final MonthReport report;
+  final String myUid;
   final VoidCallback onTap;
   final bool isCurrent;
 
   @override
   Widget build(BuildContext context) {
-    final bool settled = myNetPaise == 0;
-    final Color accent = settled
-        ? AppColors.lightTextSecondary
-        : (myNetPaise > 0
-              ? AppColors.positiveAmount
-              : AppColors.negativeAmount);
-
-    return Material(
-      color: AppColors.lightSurface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isCurrent ? AppColors.brandBlue : AppColors.lightBorder,
-              width: isCurrent ? 1.4 : 1,
-            ),
-          ),
-          child: Row(
+    final month = report.summary;
+    final ledger = report.ledger;
+    final remaining = ledger.remainingFor(myUid);
+    final transfers = ledger.result.transfersFor(myUid);
+    return HistoryPanel(
+      onTap: onTap,
+      highlight: isCurrent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.brandBlue.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.calendar_month_outlined,
-                  size: 20,
-                  color: AppColors.brandBlue,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            summary.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.lightTextPrimary,
-                            ),
-                          ),
-                        ),
-                        if (isCurrent) ...[
-                          const SizedBox(width: 8),
-                          const _NowTag(),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${summary.entryCount} '
-                      '${summary.entryCount == 1 ? 'entry' : 'entries'}'
-                      '${settled ? '' : ' · '
-                            '${myNetPaise > 0 ? 'you are owed' : 'you owe'} '
-                            '${CurrencyFormatter.format(Money.toRupees(myNetPaise.abs()))}'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: settled
-                            ? AppColors.lightTextSecondary
-                            : accent,
-                      ),
-                    ),
-                  ],
-                ),
+              const Icon(
+                Icons.calendar_month_outlined,
+                color: AppColors.brandBlue,
+                size: 20,
               ),
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    CurrencyFormatter.format(
-                      Money.toRupees(summary.totalPaise),
-                    ),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.brandNavy,
-                    ),
+              Expanded(child: Text(month.label, style: historyHeading)),
+              if (isCurrent)
+                const Text(
+                  'Current',
+                  style: TextStyle(
+                    color: AppColors.brandBlue,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const Text(
-                    'total',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.lightTextSecondary,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              const SizedBox(width: 6),
               const Icon(
                 Icons.chevron_right,
-                size: 20,
                 color: AppColors.lightTextSecondary,
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NowTag extends StatelessWidget {
-  const _NowTag();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColors.brandTeal.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: const Text(
-        'This month',
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          color: AppColors.brandNavy,
-        ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 14,
+            runSpacing: 3,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                historyMoney(month.totalPaise),
+                style: historyHeading.copyWith(fontSize: 23),
+              ),
+              Text(
+                '${entryCount(month.entryCount)} · ${memberCount(report.balances.length)}',
+                style: historyCaption,
+              ),
+            ],
+          ),
+          const Divider(height: 24, color: AppColors.lightBorder),
+          BalanceStrip(
+            balance: report.settlement.balanceOf(myUid),
+            remaining: remaining,
+            personal: true,
+          ),
+          PaymentBreakdown(ledger: ledger, uid: myUid),
+          if (report.hasBookingDifferences)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(bookingNote, style: historyCaption),
+            ),
+          const Divider(height: 22, color: AppColors.lightBorder),
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (ledger.isOpen)
+                SettlementBadge(status: ledger.status)
+              else
+                const PaymentStamp(
+                  label: 'Closed',
+                  color: AppColors.lightTextSecondary,
+                ),
+              if (ledger.outstandingPaise > 0)
+                Text(
+                  '${ledger.isOpen ? 'Room due' : 'Due at close'} ${historyMoney(ledger.outstandingPaise)}',
+                  style: historyCaption,
+                ),
+            ],
+          ),
+          if (ledger.isOpen && transfers.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            for (final transfer in transfers)
+              PendingPayment(
+                key: ValueKey((transfer.fromUid, transfer.toUid)),
+                transfer: transfer,
+                ledger: ledger,
+                roomId: roomId,
+                myUid: myUid,
+                nameOf: report.nameOf,
+              ),
+            if (remaining < 0)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'The receiver confirms your payment.',
+                  style: historyCaption,
+                ),
+              ),
+          ] else if (!ledger.isOpen && ledger.outstandingPaise > 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Check the open month for any balance carried over.',
+                style: historyCaption,
+              ),
+            )
+          else if (remaining == 0 && ledger.outstandingPaise > 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Your balance is settled.', style: historyCaption),
+            ),
+        ],
       ),
     );
   }

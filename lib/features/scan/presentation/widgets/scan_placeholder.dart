@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 
 class ScanPlaceholder extends StatelessWidget {
   const ScanPlaceholder({super.key});
@@ -10,7 +11,7 @@ class ScanPlaceholder extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.lightSurfaceVariant,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: Center(

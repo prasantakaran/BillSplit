@@ -1,31 +1,28 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/exceptions/data_exception.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../home/presentation/widgets/dashboard_message.dart';
-import '../../../notifications/domain/models/app_notification.dart';
-import '../../../notifications/domain/repositories/notifications_repository.dart';
+import '../../domain/models/member_balance.dart';
 import '../../domain/models/room_expense.dart';
 import '../../domain/models/room_member.dart';
 import '../../domain/money.dart';
 import '../../domain/repositories/room_cycles_repository.dart';
 import '../../domain/repositories/room_expenses_repository.dart';
 import '../../domain/repositories/rooms_repository.dart';
-import '../../domain/services/monthly_history.dart';
 import '../../domain/services/room_settlement_calculator.dart';
 import '../providers/room_board_state.dart';
 import '../providers/room_expense_draft.dart';
+import '../providers/room_history_state.dart';
 import '../widgets/cycle_header_card.dart';
-import '../widgets/month_detail_sheet.dart';
-import '../widgets/month_summary_card.dart';
 import '../widgets/room_expense_card.dart';
+import '../widgets/room_history_tab.dart';
 import 'add_room_expense_screen.dart';
 import 'room_expense_detail_screen.dart';
 import 'room_settings_screen.dart';
@@ -43,13 +40,27 @@ class RoomDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<RoomBoardState>(
-      create: (_) => RoomBoardState(
-        roomsRepository: context.read<RoomsRepository?>()!,
-        expensesRepository: context.read<RoomExpensesRepository?>()!,
-        cyclesRepository: context.read<RoomCyclesRepository?>()!,
-        roomId: roomId,
-      ),
+    return MultiProvider(
+      key: ValueKey(roomId),
+      providers: [
+        ChangeNotifierProvider<RoomBoardState>(
+          create: (context) => RoomBoardState(
+            roomsRepository: context.read<RoomsRepository?>()!,
+            expensesRepository: context.read<RoomExpensesRepository?>()!,
+            cyclesRepository: context.read<RoomCyclesRepository?>()!,
+            roomId: roomId,
+          ),
+        ),
+        // Lazy until History is opened. Keep the subscription alive across
+        // tab switches and while the user is reading the month route.
+        ChangeNotifierProvider<RoomHistoryState>(
+          create: (context) => RoomHistoryState.forBoard(
+            context.read<RoomExpensesRepository?>()!.watchAllExpenses(roomId),
+            context.read<RoomBoardState>(),
+            context.read<RoomCyclesRepository?>()!,
+          ),
+        ),
+      ],
       child: _RoomDetailView(roomId: roomId, roomName: roomName),
     );
   }
@@ -85,37 +96,65 @@ class _RoomDetailView extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => AddRoomExpenseScreen(
           members: members,
-          roomName: roomName,
           previousBalances: board.result.balances,
         ),
       ),
     );
   }
 
-  /// The name the other members will see. The room profile wins over the
-  /// Google account name, because that is the name they already know.
-  static String _actorName(List<RoomMember> members, AppUser? user) {
-    for (final RoomMember member in members) {
-      if (member.uid == user?.uid && member.displayName.trim().isNotEmpty) {
-        return member.displayName;
-      }
-    }
-    return user?.displayName ?? 'Someone';
-  }
-
-  Future<void> _deleteExpense(
+  /// Reopens a saved entry in the same editor it was written in, for when
+  /// someone typed the wrong price, picked the wrong payer or the wrong day.
+  Future<void> _editExpense(
     BuildContext context,
     RoomBoardState board,
     RoomExpense expense,
   ) async {
+    final List<RoomMember> members = board.activeMembers;
+    if (members.isEmpty) {
+      AppSnackbar.showError(context, 'This room has no active members yet.');
+      return;
+    }
+
+    context.read<RoomExpenseDraft>().startEditing(
+      roomId: roomId,
+      memberUids: members.map((m) => m.uid).toList(),
+      expense: expense,
+    );
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AddRoomExpenseScreen(
+          members: members,
+          previousBalances: _balancesWithout(board, expense),
+        ),
+      ),
+    );
+  }
+
+  /// Where everyone would stand if this expense did not exist.
+  ///
+  /// The editor's projections add the draft on top of what it is given, and
+  /// the entry being corrected is already inside the room's balances — so
+  /// passing them unchanged would count its old figures twice.
+  static List<MemberBalance> _balancesWithout(
+    RoomBoardState board,
+    RoomExpense expense,
+  ) {
+    return RoomSettlementCalculator.calculate(
+      members: board.members,
+      expenses: board.expenses.where((e) => e.id != expense.id).toList(),
+      payments: board.payments,
+      openingBalancesPaise: board.cycle?.openingBalancesPaise ?? const {},
+    ).balances;
+  }
+
+  Future<void> _deleteExpense(BuildContext context, RoomExpense expense) async {
     final bool confirmed =
         await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             backgroundColor: AppColors.lightBackground,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.panel),
             title: const Text(
               'Delete this expense?',
               style: TextStyle(
@@ -156,37 +195,10 @@ class _RoomDetailView extends StatelessWidget {
       return;
     }
 
-    // Everything the fan-out needs is read up front, so nothing touches
-    // `context` after the await.
-    final NotificationsRepository? notifications = context
-        .read<NotificationsRepository?>();
-    final List<RoomMember> members = board.activeMembers;
-    final String actorName = _actorName(
-      members,
-      context.read<AppUser?>(),
-    );
-
     try {
       await context.read<RoomExpensesRepository?>()!.deleteExpense(
         roomId: roomId,
-        expenseId: expense.id,
-      );
-      // The delete is committed; a failed fan-out is logged and dropped rather
-      // than reported as a failed delete.
-      unawaited(
-        notifications
-            ?.notifyRoomEvent(
-              type: NotificationType.expenseDeleted,
-              roomId: roomId,
-              roomName: roomName,
-              actorName: actorName,
-              recipientUids: members.map((m) => m.uid).toList(),
-              amountPaise: expense.totalPaise,
-            )
-            .catchError(
-              (Object e) =>
-                  debugPrint('Expense deleted, notification failed: $e'),
-            ),
+        expense: expense,
       );
     } on DataException catch (e) {
       if (!context.mounted) {
@@ -245,34 +257,34 @@ class _RoomDetailView extends StatelessWidget {
               ? const Center(child: CircularProgressIndicator())
               : board.error != null
               ? _ErrorBody(message: board.error!)
-              : Column(
+              : TabBarView(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: CycleHeaderCard(
-                        cycleLabel: board.cycleLabel,
-                        totalSpentPaise: board.result.totalSpentPaise,
-                        myBalance: board.result.balanceOf(myUid),
-                        transfers: board.result.transfers,
-                        myUid: myUid,
-                        displayNameOf: board.displayNameOf,
-                      ),
-                    ),
-                    Expanded(
-                      child: TabBarView(
-                        children: [
-                          _ExpensesTab(
-                            board: board,
-                            onDelete: (expense) =>
-                                _deleteExpense(context, board, expense),
-                          ),
-                          _HistoryTab(
-                            roomId: roomId,
-                            board: board,
+                    Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                          child: CycleHeaderCard(
+                            cycleLabel: board.cycleLabel,
+                            ledger: board.ledger,
                             myUid: myUid,
+                            nameOf: board.displayNameOf,
                           ),
-                        ],
-                      ),
+                        ),
+                        Expanded(
+                          child: _ExpensesTab(
+                            board: board,
+                            onEdit: (expense) =>
+                                _editExpense(context, board, expense),
+                            onDelete: (expense) =>
+                                _deleteExpense(context, expense),
+                          ),
+                        ),
+                      ],
+                    ),
+                    RoomHistoryTab(
+                      currentId: board.cycleId,
+                      roomName: board.room?.name ?? roomName,
+                      myUid: myUid,
                     ),
                   ],
                 ),
@@ -303,9 +315,14 @@ class _ErrorBody extends StatelessWidget {
 }
 
 class _ExpensesTab extends StatefulWidget {
-  const _ExpensesTab({required this.board, required this.onDelete});
+  const _ExpensesTab({
+    required this.board,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final RoomBoardState board;
+  final ValueChanged<RoomExpense> onEdit;
   final ValueChanged<RoomExpense> onDelete;
 
   @override
@@ -431,7 +448,7 @@ class _ExpensesTabState extends State<_ExpensesTab> {
                         horizontal: 12,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppRadii.control,
                         borderSide: const BorderSide(
                           color: AppColors.lightBorder,
                         ),
@@ -539,9 +556,11 @@ class _ExpensesTabState extends State<_ExpensesTab> {
                                     builder: (_) => RoomExpenseDetailScreen(
                                       expense: expense,
                                       members: board.members,
+                                      onEdit: () => widget.onEdit(expense),
                                     ),
                                   ),
                                 ),
+                                onEdit: () => widget.onEdit(expense),
                                 onDelete: () => widget.onDelete(expense),
                               );
                             },
@@ -553,97 +572,6 @@ class _ExpensesTabState extends State<_ExpensesTab> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Month-by-month history of the room, newest first.
-///
-/// Built from every expense the room has recorded rather than from the cycle
-/// documents, so a month's total is right as soon as it is spent instead of
-/// only once the month has been closed.
-class _HistoryTab extends StatefulWidget {
-  const _HistoryTab({
-    required this.roomId,
-    required this.board,
-    required this.myUid,
-  });
-
-  final String roomId;
-  final RoomBoardState board;
-  final String myUid;
-
-  @override
-  State<_HistoryTab> createState() => _HistoryTabState();
-}
-
-class _HistoryTabState extends State<_HistoryTab> {
-  late final Stream<List<RoomExpense>> _allExpenses;
-
-  @override
-  void initState() {
-    super.initState();
-    _allExpenses = context.read<RoomExpensesRepository?>()!.watchAllExpenses(
-      widget.roomId,
-    );
-  }
-
-  /// The reader's own position for a month, scoped to that month alone.
-  int _myNet(MonthSummary summary) {
-    final CycleSettlementResult result = RoomSettlementCalculator.calculate(
-      members: widget.board.members,
-      expenses: summary.expenses,
-      payments: const [],
-    );
-    return result.balanceOf(widget.myUid)?.netPaise ?? 0;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<List<RoomExpense>>(
-      stream: _allExpenses,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return _ErrorBody(message: '${snapshot.error}');
-        }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        final List<MonthSummary> months = MonthlyHistory.group(snapshot.data!);
-        if (months.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 32),
-            child: DashboardMessage(
-              icon: Icons.history_outlined,
-              title: 'No history yet',
-              subtitle:
-                  'Once expenses are added, each month appears here with '
-                  'its total and everyone\'s share.',
-            ),
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-          itemCount: months.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final MonthSummary summary = months[index];
-            return MonthSummaryCard(
-              summary: summary,
-              myNetPaise: _myNet(summary),
-              isCurrent: summary.cycleId == widget.board.cycleId,
-              onTap: () => MonthDetailSheet.show(
-                context,
-                summary: summary,
-                members: widget.board.members,
-                myUid: widget.myUid,
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }

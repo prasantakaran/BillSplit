@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/exceptions/data_exception.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/validation.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/app_text_field.dart';
@@ -158,11 +159,13 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
           stream: _roomStream,
           builder: (context, roomSnapshot) {
             if (roomSnapshot.hasError) {
-              return _message('Could not load this room.\n'
-                  '${roomSnapshot.error}');
+              return _message(
+                'Could not load this room.\n'
+                '${roomSnapshot.error}',
+              );
             }
-            if (!roomSnapshot.hasData && roomSnapshot.connectionState !=
-                ConnectionState.active) {
+            if (!roomSnapshot.hasData &&
+                roomSnapshot.connectionState != ConnectionState.active) {
               return const Center(child: CircularProgressIndicator());
             }
 
@@ -181,7 +184,10 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   children: [
-                    _RoomNameRow(name: room.name, onRename: () => _rename(room)),
+                    _RoomNameRow(
+                      name: room.name,
+                      onRename: () => _rename(room),
+                    ),
                     const SizedBox(height: 16),
                     InviteCodeCard(
                       code: room.inviteCode,
@@ -287,9 +293,7 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.lightBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.panel),
         title: Text(
           title,
           style: const TextStyle(
@@ -374,7 +378,7 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.lightBackground,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: AppRadii.panel),
       title: Text(
         widget.title,
         style: const TextStyle(
@@ -424,7 +428,7 @@ class _RoomNameRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: Row(
@@ -504,7 +508,7 @@ class _MemberTile extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: Row(

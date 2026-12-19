@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 
 /// Shows the room's invite code big enough to read out loud, with copy and
@@ -34,7 +35,7 @@ class InviteCodeCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: Column(
@@ -42,10 +43,7 @@ class InviteCodeCard extends StatelessWidget {
         children: [
           const Text(
             'Invite code',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.lightTextSecondary,
-            ),
+            style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary),
           ),
           const SizedBox(height: 10),
           GestureDetector(
@@ -55,7 +53,7 @@ class InviteCodeCard extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: AppColors.brandBlue.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadii.control,
               ),
               child: Text(
                 code,
@@ -83,7 +81,7 @@ class InviteCodeCard extends StatelessWidget {
                     side: const BorderSide(color: AppColors.lightBorder),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadii.control,
                     ),
                   ),
                 ),
@@ -99,7 +97,7 @@ class InviteCodeCard extends StatelessWidget {
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadii.control,
                     ),
                   ),
                 ),

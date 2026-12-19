@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/models/bill_item.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/app_showcase_display_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/showcase_keys.dart';
@@ -92,7 +93,7 @@ class _EditItemsScreenState extends State<EditItemsScreen> {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: AppRadii.control,
                         ),
                       ),
                     ),

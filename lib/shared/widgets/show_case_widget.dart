@@ -4,6 +4,8 @@ import 'package:bill_split/core/utils/showcase_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:showcaseview/showcaseview.dart';
 
+import '../../core/theme/app_radii.dart';
+
 // ─── Shared design tokens ─────────────────────────────────────────────────────
 const _kBg = Color(0xFF12121E);
 const _kBorder = Color(0xFF252540);
@@ -62,7 +64,7 @@ class AppShowcase extends StatelessWidget {
       key: showcaseKey,
       overlayColor: Colors.black,
       overlayOpacity: 0.70,
-      targetBorderRadius: BorderRadius.circular(14),
+      targetBorderRadius: AppRadii.panel,
       targetPadding: const EdgeInsets.all(4),
       container: _TooltipCard(
         title: title,
@@ -99,7 +101,7 @@ class _TooltipCard extends StatelessWidget {
       width: _kTooltipWidth,
       decoration: BoxDecoration(
         color: _kBg,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: _kBorder),
         boxShadow: [
           BoxShadow(
@@ -115,7 +117,7 @@ class _TooltipCard extends StatelessWidget {
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadii.panel,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,7 +149,7 @@ class _TooltipCard extends StatelessWidget {
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
                             color: _kAccent.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: AppRadii.badge,
                             border: Border.all(
                               color: _kAccent.withOpacity(0.28),
                             ),
@@ -177,7 +179,7 @@ class _TooltipCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: _kAccent.withOpacity(0.10),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: AppRadii.badge,
                           border: Border.all(color: _kAccent.withOpacity(0.30)),
                         ),
                         child: Text(

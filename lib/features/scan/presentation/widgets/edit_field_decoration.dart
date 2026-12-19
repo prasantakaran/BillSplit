@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 
 InputDecoration editFieldDecoration({
   required String hint,
@@ -15,11 +16,11 @@ InputDecoration editFieldDecoration({
     fillColor: AppColors.lightSurface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadii.control,
       borderSide: const BorderSide(color: AppColors.lightBorder),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadii.control,
       borderSide: const BorderSide(color: AppColors.brandBlue, width: 1.5),
     ),
   );

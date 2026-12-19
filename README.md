@@ -317,6 +317,13 @@ Real receipt scenarios are used as regression tests to prevent previously resolv
 
 ## 🏃 Getting Started
 
+### Room notifications while the app is closed
+
+Android room alerts use Firebase Cloud Messaging. The [push server](push-server/README.md)
+runs on an always-on computer with access to this Firebase project. Expense
+changes and their delivery events are committed together. No sender URL or
+server credentials belong in the Android build.
+
 ### **Prerequisites**
 
 * Flutter SDK with Dart `^3.10.0`

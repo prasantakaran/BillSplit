@@ -11,11 +11,7 @@ import '../../domain/models/app_notification.dart';
 import '../../domain/services/notification_message.dart';
 import '../providers/notification_inbox_state.dart';
 
-/// The inbox of recent room activity.
-///
-/// This is what makes the design's weak spot survivable: while the app is
-/// force-stopped no notification can be posted, so the list is where those
-/// events are picked up on the next open.
+/// Room activity remains available even when system alerts are turned off.
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
@@ -34,8 +30,10 @@ class NotificationsScreen extends StatelessWidget {
       // Incidental to opening the room: a failure here must not block
       // navigation or throw an error at the user.
       unawaited(
-        context.read<NotificationInboxState>().markRead(notification.id).
-            catchError((Object _) {}),
+        context
+            .read<NotificationInboxState>()
+            .markRead(notification.id)
+            .catchError((Object _) {}),
       );
     }
     if (notification.roomId.isEmpty) {
@@ -53,7 +51,8 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final NotificationInboxState inbox = context.watch<NotificationInboxState>();
+    final NotificationInboxState inbox = context
+        .watch<NotificationInboxState>();
     final List<AppNotification> items = inbox.items;
 
     return Scaffold(
@@ -105,22 +104,30 @@ class _NotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool unread = !notification.read;
+    // A delete is the one event that took money off someone's balance
+    // without asking, so it is the only one coloured as a warning.
+    final bool removed = notification.type == NotificationType.expenseDeleted;
+    final IconData icon = switch (notification.type) {
+      NotificationType.expenseDeleted => Icons.remove_circle_outline,
+      NotificationType.expenseEdited => Icons.edit_outlined,
+      NotificationType.paymentSent ||
+      NotificationType.paymentReceived => Icons.check_circle_outline,
+      NotificationType.paymentReversed ||
+      NotificationType.receiptReversed => Icons.undo_rounded,
+      _ => Icons.receipt_long_outlined,
+    };
 
     return ListTile(
       onTap: onTap,
       tileColor: unread ? AppColors.lightSurface : AppColors.lightBackground,
       leading: CircleAvatar(
-        backgroundColor: notification.type == NotificationType.expenseDeleted
+        backgroundColor: removed
             ? AppColors.negativeAmount.withValues(alpha: 0.12)
             : AppColors.brandTeal.withValues(alpha: 0.18),
         child: Icon(
-          notification.type == NotificationType.expenseDeleted
-              ? Icons.remove_circle_outline
-              : Icons.receipt_long_outlined,
+          icon,
           size: 20,
-          color: notification.type == NotificationType.expenseDeleted
-              ? AppColors.negativeAmount
-              : AppColors.brandNavy,
+          color: removed ? AppColors.negativeAmount : AppColors.brandNavy,
         ),
       ),
       title: Text(

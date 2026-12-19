@@ -18,6 +18,8 @@ import '../../../friends/presentation/screens/friends_screen.dart';
 import '../../../friends/presentation/widgets/add_friend_dialog.dart';
 import '../../../history/presentation/screens/history_screen.dart';
 import '../../../notifications/presentation/widgets/notification_bell.dart';
+import '../../../notifications/presentation/services/room_push_service.dart';
+import '../../../rooms/presentation/screens/room_detail_screen.dart';
 import '../../../rooms/presentation/screens/rooms_screen.dart';
 import '../../../scan/presentation/screens/scan_screen.dart';
 import '../widgets/filtered_friends_list.dart';
@@ -52,6 +54,20 @@ class _HomeScreenState extends State<HomeScreen> {
     _repository = context.read<FriendsRepository?>()!;
     _friendsStream = _repository.watchFriends();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      // Wait until both splash navigation and authentication have completed.
+      // A cold-start push stays queued until this handler is available.
+      final user = context.read<AppUser?>();
+      if (user != null) {
+        RoomPushService.instance.taps.attach(user.uid, (
+          roomId,
+          roomName,
+        ) {
+          if (!mounted) return;
+          _navigatedAway = true;
+          _push(RoomDetailScreen(roomId: roomId, roomName: roomName));
+        });
+      }
       await _resumeLostScan();
       if (mounted && !_navigatedAway) {
         AppShowcaseService.startIfUnseen(ShowcaseKeys.homeScreenId);
@@ -61,6 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    RoomPushService.instance.taps.detach();
     _searchQuery.dispose();
     _tabIndex.dispose();
     super.dispose();
@@ -111,7 +128,16 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!confirmed || !mounted) {
       return;
     }
-    await context.read<AuthRepository>().signOut();
+    try {
+      await context.read<AuthRepository>().signOut();
+    } catch (_) {
+      if (mounted) {
+        AppSnackbar.showError(
+          context,
+          'Could not log out. Check your connection and try again.',
+        );
+      }
+    }
   }
 
   void _onBackPressed() {

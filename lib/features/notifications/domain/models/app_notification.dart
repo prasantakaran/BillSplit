@@ -2,7 +2,12 @@ import 'package:equatable/equatable.dart';
 
 enum NotificationType {
   expenseAdded,
+  expenseEdited,
   expenseDeleted,
+  paymentSent,
+  paymentReceived,
+  paymentReversed,
+  receiptReversed,
   unknown;
 
   static NotificationType parse(String? raw) {
@@ -63,7 +68,6 @@ class AppNotification extends Equatable {
       'type': type.name,
       'roomId': roomId,
       'roomName': roomName,
-      // Rules check this against request.auth.uid, so it can never be spoofed.
       'actorUid': actorUid,
       'actorName': actorName,
       'amountPaise': amountPaise,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radii.dart';
 
 class AppButton extends StatelessWidget {
   const AppButton({
@@ -31,9 +32,7 @@ class AppButton extends StatelessWidget {
           backgroundColor: backgroundColor ?? AppColors.brandBlue,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.control),
         ),
         child: isLoading
             ? const SizedBox(

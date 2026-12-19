@@ -26,6 +26,6 @@ abstract class RoomExpensesRepository {
 
   Future<void> deleteExpense({
     required String roomId,
-    required String expenseId,
+    required RoomExpense expense,
   });
 }

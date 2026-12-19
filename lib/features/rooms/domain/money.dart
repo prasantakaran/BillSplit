@@ -7,6 +7,13 @@
 /// remainder instead of rounding each share on its own — keeps the shares
 /// summing back to the exact total.
 abstract final class Money {
+  static int? parseRupees(String text) {
+    if (!RegExp(r'^\d{1,12}(\.\d{1,2})?$').hasMatch(text.trim())) return null;
+    final parts = text.trim().split('.');
+    return int.parse(parts.first) * 100 +
+        (parts.length == 1 ? 0 : int.parse(parts.last.padRight(2, '0')));
+  }
+
   static int toPaise(double rupees) => (rupees * 100).round();
 
   static double toRupees(int paise) => paise / 100;

@@ -4,10 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/bill.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../shared/widgets/app_button.dart';
 
 class DeleteBillDialog extends StatelessWidget {
-  const DeleteBillDialog({super.key, required this.bill, required this.dateLabel});
+  const DeleteBillDialog({
+    super.key,
+    required this.bill,
+    required this.dateLabel,
+  });
 
   final Bill bill;
   final String dateLabel;
@@ -29,7 +34,7 @@ class DeleteBillDialog extends StatelessWidget {
       filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
       child: Dialog(
         backgroundColor: AppColors.lightBackground,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.panel),
         insetPadding: const EdgeInsets.symmetric(horizontal: 30),
         child: Padding(
           padding: const EdgeInsets.all(24),

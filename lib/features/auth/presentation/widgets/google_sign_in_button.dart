@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 
 class GoogleSignInButton extends StatelessWidget {
   const GoogleSignInButton({
@@ -29,9 +30,7 @@ class GoogleSignInButton extends StatelessWidget {
             side: BorderSide(
               color: AppColors.brandBlue.withValues(alpha: 0.55),
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.control),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

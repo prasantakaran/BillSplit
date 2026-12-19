@@ -3,6 +3,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../core/models/settlement.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
 
 /// Bottom sheet with a scannable UPI QR for one settlement.
@@ -52,7 +53,7 @@ class UpiQrSheet extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadii.panel,
                 border: Border.all(color: AppColors.lightBorder),
               ),
               child: QrImageView(

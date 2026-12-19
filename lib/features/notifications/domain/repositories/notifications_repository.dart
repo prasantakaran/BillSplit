@@ -8,14 +8,4 @@ abstract class NotificationsRepository {
   Future<void> markAllRead();
 
   Future<void> clearAll();
-
-  Future<void> notifyRoomEvent({
-    required NotificationType type,
-    required String roomId,
-    required String roomName,
-    required String actorName,
-    required List<String> recipientUids,
-    required int amountPaise,
-    String description = '',
-  });
 }

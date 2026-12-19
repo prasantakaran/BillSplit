@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/app_showcase_display_service.dart';
 import '../../../../core/utils/showcase_keys.dart';
 import '../../../../shared/widgets/app_button.dart';
@@ -243,7 +244,7 @@ class _ScanScreenState extends State<ScanScreen> {
                       children: [
                         Positioned.fill(
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: AppRadii.panel,
                             child: Image.file(File(path), fit: BoxFit.contain),
                           ),
                         ),
@@ -320,7 +321,7 @@ class _ScanScreenState extends State<ScanScreen> {
                       width: 1.5,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppRadii.control,
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,

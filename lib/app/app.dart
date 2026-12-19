@@ -9,9 +9,7 @@ import '../features/auth/domain/entities/app_user.dart';
 import '../features/auth/presentation/providers/auth_provider.dart';
 import '../features/notifications/domain/repositories/notifications_repository.dart';
 import '../features/notifications/presentation/providers/notification_inbox_state.dart';
-import '../features/notifications/presentation/services/local_notification_service.dart';
 import '../features/rooms/presentation/providers/room_expense_draft.dart';
-import '../features/rooms/presentation/screens/room_detail_screen.dart';
 import '../features/splash/presentation/screens/splash_screen.dart';
 import '../shared/providers/bill_flow_state.dart';
 import '../shared/providers/repository_providers.dart';
@@ -31,34 +29,6 @@ class BillSplitApp extends StatefulWidget {
 }
 
 class _BillSplitAppState extends State<BillSplitApp> {
-  @override
-  void initState() {
-    super.initState();
-    // After the first frame: a cold start from a tray tap replays its payload
-    // the moment the handler is attached, and that needs a live Navigator.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      LocalNotificationService.instance.setRoomSelectedHandler(_openRoom);
-    });
-  }
-
-  void _openRoom(String roomId, String roomName) {
-    final NavigatorState? navigator = BillSplitApp.navigatorKey.currentState;
-    if (navigator == null) {
-      return;
-    }
-    // Room screens read repositories that are null while signed out, so a tap
-    // arriving before sign-in completes is dropped rather than crashing.
-    final AppUser? user = navigator.context.read<AppUser?>();
-    if (user == null) {
-      return;
-    }
-    navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => RoomDetailScreen(roomId: roomId, roomName: roomName),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return MultiProvider(

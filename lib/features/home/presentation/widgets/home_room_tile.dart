@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../rooms/domain/cycle_id.dart';
 import '../../../rooms/domain/models/room.dart';
@@ -89,9 +90,7 @@ class _HomeRoomTileState extends State<HomeRoomTile> {
     final String? chosen = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.lightBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheet),
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -127,7 +126,7 @@ class _HomeRoomTileState extends State<HomeRoomTile> {
                   for (final Room room in rooms)
                     ListTile(
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppRadii.control,
                       ),
                       leading: Icon(
                         room.id == currentId
@@ -256,14 +255,14 @@ class _RoomTileShell extends StatelessWidget {
       height: ScanBillCard.tileHeight,
       child: Material(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadii.panel,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppRadii.panel,
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: AppRadii.panel,
               border: Border.all(color: AppColors.lightBorder),
             ),
             child: Column(
@@ -276,7 +275,7 @@ class _RoomTileShell extends StatelessWidget {
                       height: 38,
                       decoration: BoxDecoration(
                         color: AppColors.brandTeal.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppRadii.control,
                       ),
                       child: Icon(icon, color: AppColors.brandNavy, size: 21),
                     ),
@@ -284,7 +283,7 @@ class _RoomTileShell extends StatelessWidget {
                     if (onSwitch != null)
                       InkWell(
                         onTap: onSwitch,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: AppRadii.badge,
                         child: const Padding(
                           padding: EdgeInsets.all(4),
                           child: Icon(

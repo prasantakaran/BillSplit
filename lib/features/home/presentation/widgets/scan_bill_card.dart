@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 
 /// Dashboard shortcut into the receipt scanner.
 ///
@@ -19,17 +20,17 @@ class ScanBillCard extends StatelessWidget {
     return SizedBox(
       height: tileHeight,
       child: Material(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadii.panel,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppRadii.panel,
           child: Ink(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [AppColors.brandBlue, AppColors.brandTeal],
               ),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: AppRadii.panel,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,7 +40,7 @@ class ScanBillCard extends StatelessWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadii.control,
                   ),
                   child: const Icon(
                     Icons.document_scanner_outlined,

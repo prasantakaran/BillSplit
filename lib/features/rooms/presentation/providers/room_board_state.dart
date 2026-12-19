@@ -13,6 +13,7 @@ import '../../domain/repositories/room_cycles_repository.dart';
 import '../../domain/repositories/room_expenses_repository.dart';
 import '../../domain/repositories/rooms_repository.dart';
 import '../../domain/services/room_settlement_calculator.dart';
+import '../../domain/services/payment_ledger.dart';
 
 /// Holds everything one room's detail screen needs, recomputing balances
 /// whenever any of its four streams ticks.
@@ -58,7 +59,7 @@ class RoomBoardState extends ChangeNotifier {
 
   bool _isLoading = true;
   String? _error;
-  CycleSettlementResult _result = CycleSettlementResult.empty;
+  late PaymentLedger _ledger = _newLedger();
 
   String get cycleId => _cycleId;
   String get cycleLabel => CycleId.label(_cycleId);
@@ -69,7 +70,8 @@ class RoomBoardState extends ChangeNotifier {
   List<RoomExpense> get expenses => _expenseList;
   List<RoomPayment> get payments => _paymentList;
   RoomCycle? get cycle => _cycle;
-  CycleSettlementResult get result => _result;
+  PaymentLedger get ledger => _ledger;
+  CycleSettlementResult get result => ledger.result;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
@@ -146,14 +148,17 @@ class RoomBoardState extends ChangeNotifier {
     if (_disposed) {
       return;
     }
-    _result = RoomSettlementCalculator.calculate(
-      members: _members,
-      expenses: _expenseList,
-      payments: _paymentList,
-      openingBalancesPaise: _cycle?.openingBalancesPaise ?? const {},
-    );
+    _ledger = _newLedger();
     notifyListeners();
   }
+
+  PaymentLedger _newLedger() => PaymentLedger(
+    cycleId: _cycleId,
+    members: _members,
+    expenses: _expenseList,
+    payments: _paymentList,
+    cycle: _cycle,
+  );
 
   @override
   void dispose() {

@@ -14,57 +14,65 @@ import '../../features/results/domain/repository/save_bill_repo.dart';
 import '../../features/rooms/data/repositories/room_cycles_repository_impl.dart';
 import '../../features/rooms/data/repositories/room_expenses_repository_impl.dart';
 import '../../features/rooms/data/repositories/rooms_repository_impl.dart';
+import '../../features/rooms/data/services/platform_month_report_exporter.dart';
 import '../../features/rooms/domain/repositories/room_cycles_repository.dart';
 import '../../features/rooms/domain/repositories/room_expenses_repository.dart';
 import '../../features/rooms/domain/repositories/rooms_repository.dart';
+import '../../features/rooms/domain/services/month_report_exporter.dart';
 
 List<SingleChildWidget> buildRepositoryProviders({
   FirebaseFirestore? firestore,
 }) {
-  final FirebaseFirestore db = firestore ?? FirebaseFirestore.instance;
+  // Resolve only once a user is signed in. The auth/splash path also runs in
+  // widget tests where Firebase intentionally has not been initialized.
+  FirebaseFirestore db() => firestore ?? FirebaseFirestore.instance;
 
   return [
+    Provider<MonthReportExporter>(
+      create: (_) => const PlatformMonthReportExporter(),
+    ),
     ProxyProvider<AppUser?, FriendsRepository?>(
       update: (_, user, _) => user == null
           ? null
-          : FriendsRepositoryImpl(firestore: db, uid: user.uid),
+          : FriendsRepositoryImpl(firestore: db(), uid: user.uid),
     ),
 
     ProxyProvider<AppUser?, BillsRepository?>(
       update: (_, user, _) => user == null
           ? null
-          : BillsRepositoryImpl(firestore: db, uid: user.uid),
+          : BillsRepositoryImpl(firestore: db(), uid: user.uid),
     ),
 
     ProxyProvider<AppUser?, SaveBillRepository?>(
-      update: (_, user, _) =>
-          user == null ? null : SaveBillImplRepo(firestore: db, uid: user.uid),
+      update: (_, user, _) => user == null
+          ? null
+          : SaveBillImplRepo(firestore: db(), uid: user.uid),
     ),
 
     ProxyProvider<AppUser?, RoomsRepository?>(
       update: (_, user, _) => user == null
           ? null
-          : RoomsRepositoryImpl(firestore: db, uid: user.uid),
+          : RoomsRepositoryImpl(firestore: db(), uid: user.uid),
     ),
 
     // Room-scoped data takes the roomId per call rather than at construction,
     // because the selected room changes as the user navigates.
     ProxyProvider<AppUser?, RoomExpensesRepository?>(
-      update: (_, user, _) =>
-          user == null ? null : RoomExpensesRepositoryImpl(firestore: db),
+      update: (_, user, _) => user == null
+          ? null
+          : RoomExpensesRepositoryImpl(firestore: db(), uid: user.uid),
     ),
 
     ProxyProvider<AppUser?, RoomCyclesRepository?>(
       update: (_, user, _) =>
-          user == null ? null : RoomCyclesRepositoryImpl(firestore: db),
+          user == null ? null : RoomCyclesRepositoryImpl(firestore: db()),
     ),
 
-    // Reads only this user's own inbox, but writes into co-members' inboxes —
-    // hence the uid, which stamps every notification it sends.
+    // Only the trusted sender creates inbox entries.
     ProxyProvider<AppUser?, NotificationsRepository?>(
       update: (_, user, _) => user == null
           ? null
-          : NotificationsRepositoryImpl(firestore: db, uid: user.uid),
+          : NotificationsRepositoryImpl(firestore: db(), uid: user.uid),
     ),
   ];
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/friend.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 
 class FriendCard extends StatelessWidget {
   const FriendCard({
@@ -24,7 +25,7 @@ class FriendCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: ListTile(

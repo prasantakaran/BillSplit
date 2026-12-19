@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../domain/models/room_member.dart';
 
 /// Row of tappable name chips used to pick who shares a cost.
@@ -57,17 +58,17 @@ class _Chip extends StatelessWidget {
       color: selected
           ? AppColors.brandBlue.withValues(alpha: 0.12)
           : AppColors.lightSurface,
-      borderRadius: BorderRadius.circular(30),
+      borderRadius: AppRadii.control,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: AppRadii.control,
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: dense ? 10 : 14,
             vertical: dense ? 6 : 9,
           ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: AppRadii.control,
             border: Border.all(
               color: selected ? AppColors.brandBlue : AppColors.lightBorder,
               width: selected ? 1.4 : 1,

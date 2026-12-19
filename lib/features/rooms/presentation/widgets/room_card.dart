@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../domain/cycle_id.dart';
 import '../../domain/models/room.dart';
 
@@ -22,14 +23,14 @@ class RoomCard extends StatelessWidget {
 
     return Material(
       color: AppColors.lightSurface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppRadii.panel,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppRadii.panel,
             border: Border.all(color: AppColors.lightBorder),
           ),
           child: Row(
@@ -40,7 +41,7 @@ class RoomCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: AppColors.brandBlue.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: AppRadii.panel,
                 ),
                 child: const Icon(
                   Icons.meeting_room_outlined,
@@ -115,7 +116,7 @@ class _OwnerTag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: AppColors.brandTeal.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: AppRadii.badge,
       ),
       child: const Text(
         'Owner',

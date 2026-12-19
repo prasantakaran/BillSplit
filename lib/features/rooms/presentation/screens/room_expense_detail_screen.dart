@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/models/room_expense.dart';
 import '../../domain/models/room_member.dart';
@@ -19,10 +20,16 @@ class RoomExpenseDetailScreen extends StatelessWidget {
     super.key,
     required this.expense,
     required this.members,
+    this.onEdit,
   });
 
   final RoomExpense expense;
   final List<RoomMember> members;
+
+  /// Opens the editor for this expense, for fixing a wrong price, payer or
+  /// day. Omitted where the entry is shown read-only, such as in the
+  /// month-by-month history.
+  final VoidCallback? onEdit;
 
   static final DateFormat _dayFormat = DateFormat('EEEE, d MMM yyyy');
   static final DateFormat _timeFormat = DateFormat('h:mm a');
@@ -38,8 +45,10 @@ class RoomExpenseDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<String> activeUids =
-        members.where((m) => m.isActive).map((m) => m.uid).toList();
+    final List<String> activeUids = members
+        .where((m) => m.isActive)
+        .map((m) => m.uid)
+        .toList();
 
     final Map<String, int> shares = ExpenseShareCalculator.calculate(
       expense: expense,
@@ -59,6 +68,20 @@ class RoomExpenseDetailScreen extends StatelessWidget {
         backgroundColor: AppColors.brandNavy,
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          if (onEdit != null)
+            IconButton(
+              tooltip: 'Edit expense',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () {
+                // This screen holds the expense as it was when it opened, so
+                // leaving first avoids dropping the reader back onto figures
+                // they have just changed.
+                Navigator.of(context).pop();
+                onEdit!();
+              },
+            ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
@@ -111,7 +134,7 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: Column(
@@ -194,7 +217,7 @@ class _ItemsCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: Column(
@@ -277,15 +300,12 @@ class _DescriptionCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: Text(
         description,
-        style: const TextStyle(
-          fontSize: 14,
-          color: AppColors.lightTextPrimary,
-        ),
+        style: const TextStyle(fontSize: 14, color: AppColors.lightTextPrimary),
       ),
     );
   }
@@ -304,15 +324,12 @@ class _SharesCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadii.panel,
           border: Border.all(color: AppColors.lightBorder),
         ),
         child: const Text(
           'Nobody is sharing this expense yet.',
-          style: TextStyle(
-            fontSize: 13.5,
-            color: AppColors.lightTextSecondary,
-          ),
+          style: TextStyle(fontSize: 13.5, color: AppColors.lightTextSecondary),
         ),
       );
     }
@@ -320,7 +337,7 @@ class _SharesCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.panel,
         border: Border.all(color: AppColors.lightBorder),
       ),
       child: Column(
@@ -328,10 +345,7 @@ class _SharesCard extends StatelessWidget {
           for (int i = 0; i < shares.length; i++) ...[
             if (i > 0) const Divider(height: 1, color: AppColors.lightBorder),
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
                   Expanded(
@@ -347,9 +361,7 @@ class _SharesCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    CurrencyFormatter.format(
-                      Money.toRupees(shares[i].value),
-                    ),
+                    CurrencyFormatter.format(Money.toRupees(shares[i].value)),
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,

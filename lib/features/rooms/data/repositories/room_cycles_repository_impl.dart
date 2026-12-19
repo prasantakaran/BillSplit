@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../shared/data/firestore_guard.dart';
@@ -5,6 +7,7 @@ import '../../domain/cycle_id.dart';
 import '../../domain/models/room_cycle.dart';
 import '../../domain/models/room_payment.dart';
 import '../../domain/repositories/room_cycles_repository.dart';
+import '../../domain/services/payment_ledger.dart';
 
 class RoomCyclesRepositoryImpl implements RoomCyclesRepository {
   final FirebaseFirestore _firestore;
@@ -85,12 +88,62 @@ class RoomCyclesRepositoryImpl implements RoomCyclesRepository {
   }
 
   @override
-  Future<void> recordPayment({
+  Stream<List<RoomPayment>> watchAllPayments(String roomId) => _payments(roomId)
+      .orderBy('paidAtMillis', descending: true)
+      .snapshots()
+      .map(
+        (snapshot) => snapshot.docs
+            .map((doc) => RoomPayment.fromMap(doc.id, doc.data()))
+            .toList(),
+      );
+
+  @override
+  Stream<List<RoomCycle>> watchAllCycles(String roomId) =>
+      _cycles(roomId).snapshots().map(
+        (snapshot) => snapshot.docs
+            .map((doc) => RoomCycle.fromMap(doc.id, doc.data()))
+            .toList(),
+      );
+
+  @override
+  Future<PaymentOutcome> submitPayment({
     required String roomId,
-    required RoomPayment payment,
+    required PaymentRequest request,
   }) {
-    return guardFirestore(
-      () => _payments(roomId).doc(payment.id).set(payment.toMap()),
-    );
+    return guardFirestore(() async {
+      final ref = _firestore.collection('roomPaymentRequests').doc();
+      // An online transaction prevents a confirmation sitting in a phone's
+      // offline write queue after the user has left the room.
+      await _firestore.runTransaction((tx) async {
+        tx.set(ref, {
+          'roomId': roomId,
+          'cycleId': request.cycleId,
+          'fromUid': request.fromUid,
+          'toUid': request.toUid,
+          'amountPaise': request.amountPaise,
+          'expectedPaise': request.expectedPaise,
+          'expectedCount': request.expectedCount,
+          'method': request.method.name,
+          'note': request.note,
+          'reversalOf': request.reversalOf ?? '',
+          'queuedAt': FieldValue.serverTimestamp(),
+        });
+      });
+      final status = await ref
+          .snapshots()
+          .map((doc) => doc.data()?['status'] as String?)
+          .where((value) => value != null)
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: (sink) => sink.close(),
+          )
+          .firstWhere((_) => true, orElse: () => null);
+      return switch (status) {
+        'confirmed' => PaymentOutcome.confirmed,
+        'changed' => PaymentOutcome.changed,
+        null => PaymentOutcome.queued,
+        _ => PaymentOutcome.rejected,
+      };
+    });
   }
 }

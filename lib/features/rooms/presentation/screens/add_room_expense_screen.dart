@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -8,13 +7,12 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/exceptions/data_exception.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/app_top_bar.dart';
 import '../../../auth/domain/entities/app_user.dart';
-import '../../../notifications/domain/models/app_notification.dart';
-import '../../../notifications/domain/repositories/notifications_repository.dart';
 import '../../../scan/presentation/widgets/edit_field_decoration.dart';
 import '../../domain/models/member_balance.dart';
 import '../../domain/models/room_expense.dart';
@@ -29,22 +27,26 @@ import '../widgets/member_chip_selector.dart';
 ///
 /// Laid out the way the group already writes it down: the day, who paid, then
 /// the things that were bought with their prices.
+///
+/// The same screen corrects an entry that is already saved — the draft is
+/// opened with [RoomExpenseDraft.startEditing] instead of
+/// [RoomExpenseDraft.startNewExpense], and everything below follows from
+/// [RoomExpenseDraft.isEditing]. Correcting a mistyped price is the same act
+/// as typing it, so it deserves the same screen rather than a parallel one
+/// that could drift from it.
 class AddRoomExpenseScreen extends StatefulWidget {
   const AddRoomExpenseScreen({
     super.key,
     required this.members,
-    required this.roomName,
     this.previousBalances = const [],
   });
 
   final List<RoomMember> members;
 
-  /// Titles the notification the other members receive, so someone in several
-  /// rooms can tell which one this was.
-  final String roomName;
-
   /// Where everyone stood before this expense, so the save bar can show the
-  /// effect of adding it rather than just this expense's own split.
+  /// effect of adding it rather than just this expense's own split. When
+  /// correcting an entry this must exclude that entry, or its old figures
+  /// would be counted twice.
   final List<MemberBalance> previousBalances;
 
   @override
@@ -53,7 +55,6 @@ class AddRoomExpenseScreen extends StatefulWidget {
 
 class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
   late final RoomExpensesRepository _repository;
-  late final NotificationsRepository? _notifications;
   final ValueNotifier<bool> _isSaving = ValueNotifier<bool>(false);
 
   /// Leads with the day name — that is how entries are recognised in the list.
@@ -63,7 +64,6 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
   void initState() {
     super.initState();
     _repository = context.read<RoomExpensesRepository?>()!;
-    _notifications = context.read<NotificationsRepository?>();
   }
 
   @override
@@ -90,9 +90,7 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
               data: Theme.of(context).copyWith(
                 datePickerTheme: DatePickerThemeData(
                   backgroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(5),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: AppRadii.badge),
                   headerBackgroundColor: AppColors.brandNavy,
                   headerForegroundColor: Colors.white,
                   headerHeadlineStyle: const TextStyle(
@@ -209,44 +207,6 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
     }
   }
 
-  /// Tells the rest of the room, without making the save depend on it.
-  ///
-  /// The expense is already committed by this point, so a failed fan-out is
-  /// logged and dropped — losing a notification is far better than making a
-  /// saved expense look like it failed.
-  void _notifyOthers(String actorName, String roomId, RoomExpense expense) {
-    final NotificationsRepository? notifications = _notifications;
-    if (notifications == null) {
-      return;
-    }
-    unawaited(
-      notifications
-          .notifyRoomEvent(
-            type: NotificationType.expenseAdded,
-            roomId: roomId,
-            roomName: widget.roomName,
-            actorName: actorName,
-            recipientUids: _activeMembers.map((m) => m.uid).toList(),
-            amountPaise: expense.totalPaise,
-            description: expense.description,
-          )
-          .catchError(
-            (Object e) => debugPrint('Expense saved, notification failed: $e'),
-          ),
-    );
-  }
-
-  /// The name the other members will see. The room profile wins over the
-  /// Google account name, because that is the name they already know.
-  String _actorName(AppUser? user) {
-    for (final RoomMember member in widget.members) {
-      if (member.uid == user?.uid && member.displayName.trim().isNotEmpty) {
-        return member.displayName;
-      }
-    }
-    return user?.displayName ?? 'Someone';
-  }
-
   Future<void> _save(RoomExpenseDraft draft) async {
     // Read up front so nothing touches `context` after the await.
     final AppUser? user = context.read<AppUser?>();
@@ -254,13 +214,19 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
     if (uid == null || !draft.isValid) {
       return;
     }
-    final String actorName = _actorName(user);
+    // Read before the save, because `draft.reset()` clears the mode.
+    final bool isEdit = draft.isEditing;
 
     _isSaving.value = true;
     try {
       final RoomExpense expense = draft.toExpense(createdByUid: uid);
-      await _repository.addExpense(roomId: draft.roomId, expense: expense);
-      _notifyOthers(actorName, draft.roomId, expense);
+      if (isEdit) {
+        // Same document id, so this replaces the entry rather than adding a
+        // corrected copy alongside the wrong one.
+        await _repository.updateExpense(roomId: draft.roomId, expense: expense);
+      } else {
+        await _repository.addExpense(roomId: draft.roomId, expense: expense);
+      }
       if (!mounted) {
         return;
       }
@@ -272,7 +238,9 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
       }
       AppSnackbar.showError(
         context,
-        'Could not save the expense: ${e.message}',
+        isEdit
+            ? 'Could not save the changes: ${e.message}'
+            : 'Could not save the expense: ${e.message}',
       );
     } finally {
       _isSaving.value = false;
@@ -286,7 +254,9 @@ class _AddRoomExpenseScreenState extends State<AddRoomExpenseScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.lightBackground,
-      appBar: const AppTopBar(title: 'Add Expense'),
+      appBar: AppTopBar(
+        title: draft.isEditing ? 'Edit Expense' : 'Add Expense',
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -398,14 +368,14 @@ class _DateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.lightSurface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadii.control,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.control,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadii.control,
             border: Border.all(color: AppColors.lightBorder),
           ),
           child: Row(
@@ -450,15 +420,15 @@ class _AddItemButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.brandBlue.withValues(alpha: 0.06),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: AppRadii.panel,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppRadii.panel,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: AppRadii.panel,
             border: Border.all(
               color: AppColors.brandBlue.withValues(alpha: 0.4),
               width: 1.2,
@@ -532,7 +502,7 @@ class _ItemRowState extends State<_ItemRow> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppRadii.panel,
         border: Border.all(
           // An item nobody is on would silently vanish from the split.
           color: unassigned ? AppColors.warning : AppColors.lightBorder,
@@ -768,7 +738,7 @@ class _SaveBarState extends State<_SaveBar> {
           ValueListenableBuilder<bool>(
             valueListenable: widget.isSaving,
             builder: (context, saving, _) => AppButton(
-              label: 'Save Expense',
+              label: draft.isEditing ? 'Save Changes' : 'Save Expense',
               isLoading: saving,
               onPressed: draft.isValid ? widget.onSave : null,
             ),

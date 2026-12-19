@@ -1,5 +1,6 @@
 import '../models/room_cycle.dart';
 import '../models/room_payment.dart';
+import '../services/payment_ledger.dart';
 
 abstract class RoomCyclesRepository {
   Stream<RoomCycle?> watchCycle({
@@ -24,8 +25,11 @@ abstract class RoomCyclesRepository {
     Map<String, int> openingBalancesPaise = const {},
   });
 
-  Future<void> recordPayment({
+  Stream<List<RoomPayment>> watchAllPayments(String roomId);
+  Stream<List<RoomCycle>> watchAllCycles(String roomId);
+
+  Future<PaymentOutcome> submitPayment({
     required String roomId,
-    required RoomPayment payment,
+    required PaymentRequest request,
   });
 }

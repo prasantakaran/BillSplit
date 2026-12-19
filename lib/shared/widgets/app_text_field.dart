@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radii.dart';
 
 class AppTextField extends StatelessWidget {
   const AppTextField({
@@ -39,7 +40,7 @@ class AppTextField extends StatelessWidget {
 
   OutlineInputBorder _border(Color color, [double width = 1]) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppRadii.control,
       borderSide: BorderSide(color: color, width: width),
     );
   }

@@ -3,7 +3,7 @@ import '../models/room_expense.dart';
 import '../models/room_member.dart';
 import '../models/room_payment.dart';
 import '../models/settlement_transfer.dart';
-import '../money.dart';
+import 'expense_shares.dart';
 
 /// Everything the balances view needs for one cycle.
 class CycleSettlementResult {
@@ -37,9 +37,8 @@ class CycleSettlementResult {
   }
 
   /// Transfers involving [uid], in either direction.
-  List<SettlementTransfer> transfersFor(String uid) => transfers
-      .where((t) => t.fromUid == uid || t.toUid == uid)
-      .toList();
+  List<SettlementTransfer> transfersFor(String uid) =>
+      transfers.where((t) => t.fromUid == uid || t.toUid == uid).toList();
 }
 
 /// Works out who owes whom across a whole cycle of room expenses.
@@ -49,7 +48,7 @@ class CycleSettlementResult {
 /// the answer is a net position per member plus a set of transfers, not a
 /// list of debts to one person.
 ///
-/// Everything is computed in whole paise via [Money.splitPaise], so shares
+/// Everything is computed in whole paise via [ExpenseShareCalculator], so shares
 /// always add back up to the total and the transfers reconcile exactly.
 abstract final class RoomSettlementCalculator {
   static CycleSettlementResult calculate({
@@ -74,31 +73,21 @@ abstract final class RoomSettlementCalculator {
       // any of it — someone can shop for the room without eating.
       paid[expense.payerUid] = (paid[expense.payerUid] ?? 0) + total;
 
-      final List<String> expenseParticipants = expense.participantUids.isNotEmpty
-          ? expense.participantUids
-          : activeUids;
-
-      if (!expense.isItemised) {
-        _addShares(owed, Money.splitPaise(total, expenseParticipants));
-        continue;
-      }
-
-      for (final RoomExpenseItem item in expense.items) {
-        // An item with its own participants is the "only dudh = 10" case:
-        // one line of the trip consumed by a subset of the room.
-        final List<String> itemParticipants = item.participantUids.isNotEmpty
-            ? item.participantUids
-            : expenseParticipants;
-        _addShares(owed, Money.splitPaise(item.amountPaise, itemParticipants));
-      }
+      _addShares(
+        owed,
+        ExpenseShareCalculator.calculate(
+          expense: expense,
+          activeUids: activeUids,
+        ),
+      );
     }
 
     for (final RoomPayment payment in payments) {
       // Paying someone reduces what you owe and what they are owed.
       settled[payment.fromUid] =
-          (settled[payment.fromUid] ?? 0) + payment.amountPaise;
+          (settled[payment.fromUid] ?? 0) + payment.signedPaise;
       settled[payment.toUid] =
-          (settled[payment.toUid] ?? 0) - payment.amountPaise;
+          (settled[payment.toUid] ?? 0) - payment.signedPaise;
     }
 
     final Map<String, String> namesByUid = {

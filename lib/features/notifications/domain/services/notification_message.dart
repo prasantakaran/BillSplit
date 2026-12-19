@@ -26,8 +26,23 @@ abstract final class NotificationMessage {
         return what.isEmpty
             ? '$who added $amount'
             : '$who added $amount · $what';
+      case NotificationType.expenseEdited:
+        final String what = notification.description.trim();
+        // The amount is the corrected one, which is usually the reason the
+        // entry was touched at all.
+        return what.isEmpty
+            ? '$who corrected an expense to $amount'
+            : '$who corrected an expense to $amount · $what';
       case NotificationType.expenseDeleted:
         return '$who deleted an expense of $amount';
+      case NotificationType.paymentSent:
+        return '$who confirmed your payment of $amount';
+      case NotificationType.paymentReceived:
+        return '$who paid you $amount';
+      case NotificationType.paymentReversed:
+        return '$who reversed your payment of $amount';
+      case NotificationType.receiptReversed:
+        return 'You reversed a payment of $amount from $who';
       case NotificationType.unknown:
         return '$who updated this room';
     }

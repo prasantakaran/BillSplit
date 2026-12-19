@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../domain/exceptions/auth_exception.dart';
+import '../../../notifications/presentation/services/room_push_service.dart';
 
 // Wraps Firebase Authentication and Google Sign-In behind a single API.
 // This is a data-layer adapter: [AuthRepositoryImpl](../repositories/auth_repository_impl.dart)
@@ -78,6 +79,7 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    await RoomPushService.instance.signOut();
     await _firebaseAuth.signOut();
     if (_googleInitialized) {
       await _googleSignIn.signOut();

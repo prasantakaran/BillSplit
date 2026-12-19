@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_radii.dart';
+
 class ImageSourceButtons extends StatelessWidget {
   const ImageSourceButtons({
     super.key,
@@ -44,7 +46,7 @@ class ImageSourceButtons extends StatelessWidget {
       label: Text(label),
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.control),
       ),
     );
   }
