@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_top_bar.dart';
-import '../../../rooms/presentation/screens/room_detail_screen.dart';
+import '../../../rooms/board/presentation/screens/room_detail_screen.dart';
 import '../../domain/models/app_notification.dart';
 import '../../domain/services/notification_message.dart';
 import '../providers/notification_inbox_state.dart';

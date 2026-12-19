@@ -1,11 +1,13 @@
 import 'dart:async';
 
-import 'package:bill_split/features/rooms/domain/models/room_cycle.dart';
-import 'package:bill_split/features/rooms/domain/models/room_expense.dart';
-import 'package:bill_split/features/rooms/domain/models/room_payment.dart';
-import 'package:bill_split/features/rooms/domain/money.dart';
-import 'package:bill_split/features/rooms/domain/services/payment_ledger.dart';
-import 'package:bill_split/features/rooms/presentation/providers/room_history_state.dart';
+import 'package:bill_split/features/rooms/expenses/domain/models/room_expense.dart';
+import 'package:bill_split/features/rooms/history/presentation/providers/room_history_state.dart';
+import 'package:bill_split/features/rooms/settlements/data/mappers/room_cycle_mapper.dart';
+import 'package:bill_split/features/rooms/settlements/data/mappers/room_payment_mapper.dart';
+import 'package:bill_split/features/rooms/settlements/domain/models/room_cycle.dart';
+import 'package:bill_split/features/rooms/settlements/domain/models/room_payment.dart';
+import 'package:bill_split/features/rooms/settlements/domain/services/payment_ledger.dart';
+import 'package:bill_split/features/rooms/shared/domain/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'room_history_fixtures.dart';
@@ -56,7 +58,7 @@ void main() {
       expect(Money.parseRupees('-1'), isNull);
       final closed = ledger(
         [],
-        cycle: RoomCycle.fromMap('2024-02', {'status': 'closed'}),
+        cycle: RoomCycleMapper.fromMap('2024-02', {'status': 'closed'}),
       );
       expect(closed.canConfirm('a', t), isFalse);
     },
@@ -99,7 +101,7 @@ void main() {
       expect(settled.reverse('a', paid, 'Mistake').reversalOf, paid.id);
       expect(() => settled.reverse('a', paid, ''), throwsArgumentError);
       final correction = receipt('c', 5000, reversalOf: paid.id);
-      expect(RoomPayment.fromMap('c', correction.toMap()), correction);
+      expect(RoomPaymentMapper.fromMap('c', correction.toMap()), correction);
       final reopened = ledger([correction, paid]);
       expect(reopened.confirmed, isEmpty);
       expect(reopened.receipts.single, paid);

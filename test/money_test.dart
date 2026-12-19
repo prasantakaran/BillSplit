@@ -1,6 +1,5 @@
+import 'package:bill_split/features/rooms/shared/domain/money.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:bill_split/features/rooms/domain/money.dart';
 
 void main() {
   group('Money.toPaise', () {

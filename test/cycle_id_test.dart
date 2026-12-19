@@ -1,6 +1,5 @@
+import 'package:bill_split/features/rooms/shared/domain/cycle_id.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:bill_split/features/rooms/domain/cycle_id.dart';
 
 void main() {
   group('CycleId', () {

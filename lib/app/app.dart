@@ -9,7 +9,6 @@ import '../features/auth/domain/entities/app_user.dart';
 import '../features/auth/presentation/providers/auth_provider.dart';
 import '../features/notifications/domain/repositories/notifications_repository.dart';
 import '../features/notifications/presentation/providers/notification_inbox_state.dart';
-import '../features/rooms/presentation/providers/room_expense_draft.dart';
 import '../features/splash/presentation/screens/splash_screen.dart';
 import '../shared/providers/bill_flow_state.dart';
 import '../shared/providers/repository_providers.dart';
@@ -36,11 +35,6 @@ class _BillSplitAppState extends State<BillSplitApp> {
         ...buildAuthProviders(widget.authService ?? AuthService()),
         ...buildRepositoryProviders(),
         ChangeNotifierProvider<BillFlowState>(create: (_) => BillFlowState()),
-        // App-wide like BillFlowState: the scan flow pushes routes, and the
-        // draft has to survive them.
-        ChangeNotifierProvider<RoomExpenseDraft>(
-          create: (_) => RoomExpenseDraft(),
-        ),
         // App-wide so activity in any room is picked up, not just the one
         // currently open.
         ChangeNotifierProxyProvider2<

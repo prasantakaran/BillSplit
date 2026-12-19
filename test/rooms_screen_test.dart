@@ -1,13 +1,15 @@
+import 'package:bill_split/features/auth/domain/entities/app_user.dart';
+import 'package:bill_split/features/friends/presentation/screens/friends_screen.dart';
+import 'package:bill_split/features/payment/domain/services/sharing_service.dart';
+import 'package:bill_split/features/rooms/board/presentation/screens/rooms_screen.dart';
+import 'package:bill_split/features/rooms/membership/domain/models/room.dart';
+import 'package:bill_split/features/rooms/membership/domain/models/room_member.dart';
+import 'package:bill_split/features/rooms/membership/domain/repositories/rooms_repository.dart';
+import 'package:bill_split/features/rooms/membership/domain/services/room_directory.dart';
+import 'package:bill_split/features/rooms/membership/presentation/providers/room_settings_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-
-import 'package:bill_split/features/auth/domain/entities/app_user.dart';
-import 'package:bill_split/features/friends/presentation/screens/friends_screen.dart';
-import 'package:bill_split/features/rooms/domain/models/room.dart';
-import 'package:bill_split/features/rooms/domain/models/room_member.dart';
-import 'package:bill_split/features/rooms/domain/repositories/rooms_repository.dart';
-import 'package:bill_split/features/rooms/presentation/screens/rooms_screen.dart';
 
 /// In-memory rooms store, so the screen can be driven without Firestore.
 class FakeRoomsRepository implements RoomsRepository {
@@ -17,14 +19,14 @@ class FakeRoomsRepository implements RoomsRepository {
   final List<RoomMember> members;
 
   String? joinedCode;
+  RoomMember? lastMember;
 
   @override
   Stream<List<Room>> watchMyRooms() => Stream<List<Room>>.value(_rooms);
 
   @override
-  Stream<Room?> watchRoom(String roomId) => Stream<Room?>.value(
-    _rooms.where((r) => r.id == roomId).firstOrNull,
-  );
+  Stream<Room?> watchRoom(String roomId) =>
+      Stream<Room?>.value(_rooms.where((r) => r.id == roomId).firstOrNull);
 
   @override
   Stream<List<RoomMember>> watchMembers(String roomId) =>
@@ -35,6 +37,7 @@ class FakeRoomsRepository implements RoomsRepository {
     required String name,
     required RoomMember owner,
   }) async {
+    lastMember = owner;
     final Room room = Room(
       id: 'room-${_rooms.length}',
       name: name,
@@ -53,10 +56,13 @@ class FakeRoomsRepository implements RoomsRepository {
     required String code,
     required RoomMember member,
   }) async {
+    lastMember = member;
     joinedCode = code;
     if (code != 'ABC234') {
-      throw const InviteCodeException('That invite code doesn\'t match '
-          'any room.');
+      throw const InviteCodeException(
+        'That invite code doesn\'t match '
+        'any room.',
+      );
     }
     return 'room-0';
   }
@@ -77,10 +83,7 @@ class FakeRoomsRepository implements RoomsRepository {
   Future<String> regenerateInviteCode(Room room) async => 'XYZ789';
 
   @override
-  Future<void> leaveRoom({
-    required String roomId,
-    required String uid,
-  }) async {}
+  Future<void> leaveRoom({required String roomId, required String uid}) async {}
 }
 
 const AppUser _me = AppUser(
@@ -113,7 +116,51 @@ Room _room(String id, String name, List<String> memberUids) {
   );
 }
 
+class _Share implements SharingService {
+  String? shared;
+
+  @override
+  Future<void> share(String text) async {
+    shared = text;
+  }
+}
+
 void main() {
+  test(
+    'create and join share profile rules and use an injected clock',
+    () async {
+      final rooms = FakeRoomsRepository([]);
+      final now = DateTime(2026, 11, 10);
+      final directory = RoomDirectory(rooms, now: () => now);
+      await directory.create(_me, 'Park', upiId: 'name@bank');
+      expect(rooms.lastMember?.joinedAt, now);
+      expect(rooms.lastMember?.displayName, 'Prasanta');
+      expect(rooms.lastMember?.upiId, 'name@bank');
+
+      await directory.join(
+        const AppUser(
+          uid: 'other',
+          displayName: ' ',
+          email: 'user@example.com',
+        ),
+        'ABC234',
+      );
+      expect(rooms.lastMember?.displayName, 'user@example.com');
+      expect(rooms.lastMember?.upiId, isNull);
+    },
+  );
+
+  test('settings shares the active invite with an injected service', () async {
+    final rooms = FakeRoomsRepository([]);
+    final room = await RoomDirectory(rooms).create(_me, 'Park');
+    final sharing = _Share();
+    final settings = RoomSettingsController(rooms, sharing, room.id);
+    expect(await settings.room.first, room);
+    await settings.shareCode(room);
+    expect(sharing.shared, contains('"Park"'));
+    expect(sharing.shared, contains('Invite code: ABC234'));
+  });
+
   group('RoomsScreen with an injected repository', () {
     testWidgets('shows the empty state when the user has no rooms', (
       WidgetTester tester,
@@ -217,21 +264,23 @@ void main() {
       );
     });
 
-    testWidgets('blocks a malformed invite code before calling the repository',
-        (WidgetTester tester) async {
-      final FakeRoomsRepository repository = FakeRoomsRepository(<Room>[]);
-      await tester.pumpWidget(_wrapRooms(repository));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'blocks a malformed invite code before calling the repository',
+      (WidgetTester tester) async {
+        final FakeRoomsRepository repository = FakeRoomsRepository(<Room>[]);
+        await tester.pumpWidget(_wrapRooms(repository));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Join with code'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Join with code'));
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextFormField).first, 'AB23');
-      await tester.tap(find.text('Join Room'));
-      await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField).first, 'AB23');
+        await tester.tap(find.text('Join Room'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Invite codes are 6 characters'), findsOneWidget);
-      expect(repository.joinedCode, isNull);
-    });
+        expect(find.text('Invite codes are 6 characters'), findsOneWidget);
+        expect(repository.joinedCode, isNull);
+      },
+    );
   });
 }

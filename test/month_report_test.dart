@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:bill_split/features/rooms/domain/models/room_expense.dart';
-import 'package:bill_split/features/rooms/domain/services/entry_filter.dart';
-import 'package:bill_split/features/rooms/presentation/providers/room_history_state.dart';
+import 'package:bill_split/features/rooms/expenses/domain/models/room_expense.dart';
+import 'package:bill_split/features/rooms/history/domain/services/entry_filter.dart';
+import 'package:bill_split/features/rooms/history/presentation/providers/room_history_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'room_history_fixtures.dart';

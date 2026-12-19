@@ -1,11 +1,15 @@
+import 'package:bill_split/features/rooms/expenses/data/mappers/room_expense_mapper.dart';
+import 'package:bill_split/features/rooms/expenses/domain/models/room_expense.dart';
+import 'package:bill_split/features/rooms/membership/data/mappers/room_mapper.dart';
+import 'package:bill_split/features/rooms/membership/data/mappers/room_member_mapper.dart';
+import 'package:bill_split/features/rooms/membership/domain/models/room.dart';
+import 'package:bill_split/features/rooms/membership/domain/models/room_member.dart';
+import 'package:bill_split/features/rooms/settlements/data/mappers/room_cycle_mapper.dart';
+import 'package:bill_split/features/rooms/settlements/data/mappers/room_payment_mapper.dart';
+import 'package:bill_split/features/rooms/settlements/domain/models/room_cycle.dart';
+import 'package:bill_split/features/rooms/settlements/domain/models/room_payment.dart';
+import 'package:bill_split/features/rooms/settlements/domain/models/settlement_transfer.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:bill_split/features/rooms/domain/models/room.dart';
-import 'package:bill_split/features/rooms/domain/models/room_cycle.dart';
-import 'package:bill_split/features/rooms/domain/models/room_expense.dart';
-import 'package:bill_split/features/rooms/domain/models/room_member.dart';
-import 'package:bill_split/features/rooms/domain/models/room_payment.dart';
-import 'package:bill_split/features/rooms/domain/models/settlement_transfer.dart';
 
 void main() {
   group('Room', () {
@@ -20,7 +24,7 @@ void main() {
     );
 
     test('round-trips through toMap/fromMap', () {
-      expect(Room.fromMap(room.id, room.toMap()), room);
+      expect(RoomMapper.fromMap(room.id, room.toMap()), room);
     });
 
     test('stores createdAt as epoch millis', () {
@@ -28,7 +32,7 @@ void main() {
     });
 
     test('fills defaults for a document missing fields', () {
-      final Room empty = Room.fromMap('room-2', const {});
+      final Room empty = RoomMapper.fromMap('room-2', const {});
 
       expect(empty.name, '');
       expect(empty.memberUids, isEmpty);
@@ -58,7 +62,7 @@ void main() {
     );
 
     test('round-trips through toMap/fromMap', () {
-      expect(RoomMember.fromMap(member.uid, member.toMap()), member);
+      expect(RoomMemberMapper.fromMap(member.uid, member.toMap()), member);
     });
 
     test('omits null optionals so absent fields stay absent', () {
@@ -76,7 +80,10 @@ void main() {
       );
 
       expect(movedOut.isActive, isFalse);
-      expect(RoomMember.fromMap(movedOut.uid, movedOut.toMap()), movedOut);
+      expect(
+        RoomMemberMapper.fromMap(movedOut.uid, movedOut.toMap()),
+        movedOut,
+      );
     });
   });
 
@@ -110,11 +117,11 @@ void main() {
     );
 
     test('round-trips a flat expense', () {
-      expect(RoomExpense.fromMap(flat.id, flat.toMap()), flat);
+      expect(RoomExpenseMapper.fromMap(flat.id, flat.toMap()), flat);
     });
 
     test('round-trips nested items', () {
-      final RoomExpense restored = RoomExpense.fromMap(
+      final RoomExpense restored = RoomExpenseMapper.fromMap(
         itemised.id,
         itemised.toMap(),
       );
@@ -124,18 +131,23 @@ void main() {
       expect(restored.items[1].participantUids, ['uid-prasanta']);
     });
 
-    test('derives the total from items and persists that, not the stale field',
-        () {
-      expect(itemised.totalPaise, 3000);
-      // amountPaise was carried over from the flat expense (8900) but the
-      // items are authoritative — otherwise the payer's credit and the
-      // members' shares would disagree.
-      expect(itemised.toMap()['amountPaise'], 3000);
-      expect(RoomExpense.fromMap('e1', itemised.toMap()).totalPaise, 3000);
-    });
+    test(
+      'derives the total from items and persists that, not the stale field',
+      () {
+        expect(itemised.totalPaise, 3000);
+        // amountPaise was carried over from the flat expense (8900) but the
+        // items are authoritative — otherwise the payer's credit and the
+        // members' shares would disagree.
+        expect(itemised.toMap()['amountPaise'], 3000);
+        expect(
+          RoomExpenseMapper.fromMap('e1', itemised.toMap()).totalPaise,
+          3000,
+        );
+      },
+    );
 
     test('falls back to a manual source for an unknown stored value', () {
-      final RoomExpense restored = RoomExpense.fromMap('e1', {
+      final RoomExpense restored = RoomExpenseMapper.fromMap('e1', {
         ...flat.toMap(),
         'source': 'something-we-removed',
       });
@@ -144,7 +156,7 @@ void main() {
     });
 
     test('fills defaults for a document missing fields', () {
-      final RoomExpense empty = RoomExpense.fromMap('e2', const {});
+      final RoomExpense empty = RoomExpenseMapper.fromMap('e2', const {});
 
       expect(empty.amountPaise, 0);
       expect(empty.items, isEmpty);
@@ -164,7 +176,7 @@ void main() {
     );
 
     test('round-trips through toMap/fromMap', () {
-      expect(RoomPayment.fromMap(payment.id, payment.toMap()), payment);
+      expect(RoomPaymentMapper.fromMap(payment.id, payment.toMap()), payment);
     });
 
     test('omits a null note', () {
@@ -193,13 +205,13 @@ void main() {
     );
 
     test('round-trips including balances and transfers', () {
-      expect(RoomCycle.fromMap(cycle.id, cycle.toMap()), cycle);
+      expect(RoomCycleMapper.fromMap(cycle.id, cycle.toMap()), cycle);
     });
 
     test('reads a balance map Firestore returned as ints', () {
       // Firestore hands whole numbers back as int, not double — reading
       // these through `as double` would throw on real data.
-      final RoomCycle restored = RoomCycle.fromMap('2026-07', {
+      final RoomCycle restored = RoomCycleMapper.fromMap('2026-07', {
         ...cycle.toMap(),
         'openingBalancesPaise': {'uid-sayak': 9500, 'uid-prasanta': -9500},
       });
@@ -208,7 +220,7 @@ void main() {
     });
 
     test('defaults to an open cycle for an unknown status', () {
-      final RoomCycle restored = RoomCycle.fromMap('2026-07', const {
+      final RoomCycle restored = RoomCycleMapper.fromMap('2026-07', const {
         'status': 'archived',
       });
 

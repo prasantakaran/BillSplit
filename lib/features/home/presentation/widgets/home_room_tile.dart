@@ -4,14 +4,14 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radii.dart';
 import '../../../../core/utils/currency_formatter.dart';
-import '../../../rooms/domain/cycle_id.dart';
-import '../../../rooms/domain/models/room.dart';
-import '../../../rooms/domain/models/room_expense.dart';
-import '../../../rooms/domain/money.dart';
-import '../../../rooms/domain/repositories/room_expenses_repository.dart';
-import '../../../rooms/domain/repositories/rooms_repository.dart';
-import '../../../rooms/domain/services/home_room_preference.dart';
-import '../../../rooms/presentation/screens/room_detail_screen.dart';
+import '../../../rooms/board/presentation/screens/room_detail_screen.dart';
+import '../../../rooms/expenses/domain/models/room_expense.dart';
+import '../../../rooms/expenses/domain/repositories/room_expenses_repository.dart';
+import '../../../rooms/membership/domain/models/room.dart';
+import '../../../rooms/membership/domain/repositories/rooms_repository.dart';
+import '../../../rooms/membership/domain/services/home_room_preference.dart';
+import '../../../rooms/shared/domain/cycle_id.dart';
+import '../../../rooms/shared/domain/money.dart';
 import 'scan_bill_card.dart';
 
 /// Dashboard shortcut into the room the user is actually living in, so adding
@@ -36,8 +36,9 @@ class HomeRoomTile extends StatefulWidget {
 }
 
 class _HomeRoomTileState extends State<HomeRoomTile> {
+  late final HomeRoomPreference _preference;
   late final RoomsRepository _rooms;
-  late final RoomExpensesRepository _expenses;
+  late final RoomExpenseReader _expenses;
   late final Stream<List<Room>> _roomsStream;
   late final String _cycleId;
 
@@ -51,6 +52,7 @@ class _HomeRoomTileState extends State<HomeRoomTile> {
   @override
   void initState() {
     super.initState();
+    _preference = context.read<HomeRoomPreference>();
     _rooms = context.read<RoomsRepository?>()!;
     _expenses = context.read<RoomExpensesRepository?>()!;
     _roomsStream = _rooms.watchMyRooms();
@@ -59,7 +61,7 @@ class _HomeRoomTileState extends State<HomeRoomTile> {
   }
 
   Future<void> _loadPinned() async {
-    final String? stored = await HomeRoomPreference.read(widget.uid);
+    final String? stored = await _preference.read(widget.uid);
     if (mounted && stored != null) {
       _pinnedRoomId.value = stored;
     }
@@ -158,7 +160,7 @@ class _HomeRoomTileState extends State<HomeRoomTile> {
       return;
     }
     _pinnedRoomId.value = chosen;
-    await HomeRoomPreference.write(widget.uid, chosen);
+    await _preference.write(widget.uid, chosen);
   }
 
   @override

@@ -1,6 +1,5 @@
+import 'package:bill_split/features/rooms/expenses/domain/services/item_share.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:bill_split/features/rooms/domain/services/item_share.dart';
 
 void main() {
   group('ItemShare', () {

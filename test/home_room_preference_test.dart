@@ -1,6 +1,5 @@
+import 'package:bill_split/features/rooms/membership/domain/services/home_room_preference.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:bill_split/features/rooms/domain/services/home_room_preference.dart';
 
 void main() {
   group('HomeRoomPreference.resolve', () {

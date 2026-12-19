@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:bill_split/features/rooms/domain/models/room_expense.dart';
-import 'package:bill_split/features/rooms/domain/services/month_report.dart';
-import 'package:bill_split/features/rooms/domain/services/month_report_exporter.dart';
-import 'package:bill_split/features/rooms/presentation/providers/room_history_state.dart';
-import 'package:bill_split/features/rooms/presentation/screens/month_report_screen.dart';
-import 'package:bill_split/features/rooms/presentation/widgets/history_style.dart';
-import 'package:bill_split/features/rooms/presentation/widgets/month_summary_card.dart';
+import 'package:bill_split/features/rooms/expenses/domain/models/room_expense.dart';
+import 'package:bill_split/features/rooms/history/domain/services/month_report.dart';
+import 'package:bill_split/features/rooms/history/domain/services/month_report_exporter.dart';
+import 'package:bill_split/features/rooms/history/presentation/providers/room_history_state.dart';
+import 'package:bill_split/features/rooms/history/presentation/screens/month_report_screen.dart';
+import 'package:bill_split/features/rooms/history/presentation/widgets/month_summary_card.dart';
+import 'package:bill_split/features/rooms/shared/presentation/room_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -93,11 +93,11 @@ void main() {
     );
     expect(find.text('3 entries · 3 members'), findsOneWidget);
     expect(find.text('Current'), findsOneWidget);
-    expect(find.text(historyMoney(10000)), findsOneWidget);
-    expect(find.text(historyMoney(9501)), findsOneWidget);
+    expect(find.text(roomMoney(10000)), findsOneWidget);
+    expect(find.text(roomMoney(9501)), findsOneWidget);
     // Groceries were dated February but booked in March. They count towards
     // February spending and March's outstanding balance.
-    expect(find.text('+${historyMoney(5000)}'), findsOneWidget);
+    expect(find.text('+${roomMoney(5000)}'), findsOneWidget);
     await tap(tester, find.text('February 2024'));
     expect(tapped, isTrue);
   });
@@ -108,18 +108,18 @@ void main() {
       await open(tester);
       expect(find.text('3 entries · 3 members'), findsOneWidget);
       expect(find.text('Chitra paid · Added by you'), findsOneWidget);
-      expect(find.text('Your share ${historyMoney(4501)}'), findsOneWidget);
-      expect(find.text(historyMoney(17000)), findsOneWidget);
+      expect(find.text('Your share ${roomMoney(4501)}'), findsOneWidget);
+      expect(find.text(roomMoney(17000)), findsOneWidget);
       await tap(tester, find.text('Thu, 29 Feb'));
       expect(find.text('Groceries'), findsNothing);
       await tester.enterText(find.byType(TextField), 'milk');
       await tester.pumpAndSettle();
       expect(
-        find.text('1 entry · Filtered total ${historyMoney(12001)}'),
+        find.text('1 entry · Filtered total ${roomMoney(12001)}'),
         findsOneWidget,
       );
       expect(find.text('Dinner'), findsNothing);
-      expect(find.text(historyMoney(29001)), findsOneWidget);
+      expect(find.text(roomMoney(29001)), findsOneWidget);
       await tap(tester, find.text('Groceries'));
       expect(find.text('Expense details'), findsOneWidget);
       expect(find.text('Milk'), findsOneWidget);
@@ -143,10 +143,10 @@ void main() {
     await tap(tester, find.text('Members'));
     expect(find.text('Asha (you)'), findsOneWidget);
     await tap(tester, find.text('In split (2)'));
-    expect(find.text('Your share ${historyMoney(9501)}'), findsOneWidget);
+    expect(find.text('Your share ${roomMoney(9501)}'), findsOneWidget);
     expect(find.text('Dinner'), findsNothing);
     expect(
-      find.text('2 entries · Filtered total ${historyMoney(22001)}'),
+      find.text('2 entries · Filtered total ${roomMoney(22001)}'),
       findsOneWidget,
     );
     await tap(tester, find.text('Insights'));
@@ -157,7 +157,7 @@ void main() {
     expect(find.text('Groceries'), findsNothing);
     expect(find.text('Dinner'), findsOneWidget);
     expect(
-      find.text('2 entries · Filtered total ${historyMoney(17000)}'),
+      find.text('2 entries · Filtered total ${roomMoney(17000)}'),
       findsOneWidget,
     );
     await tap(tester, find.text('Clear all'));
@@ -208,7 +208,7 @@ void main() {
       expect(find.text('Dinner'), findsNothing);
       expect(find.textContaining('Highest amount'), findsOneWidget);
       expect(
-        find.text('2 entries · Filtered total ${historyMoney(22001)}'),
+        find.text('2 entries · Filtered total ${roomMoney(22001)}'),
         findsOneWidget,
       );
       expect(

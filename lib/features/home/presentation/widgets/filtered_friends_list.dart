@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/friend.dart';
+import '../../../../shared/widgets/dashboard_message.dart';
 import '../../../friends/presentation/widgets/friend_card.dart';
-import 'dashboard_message.dart';
 
 class FilteredFriendsList extends StatelessWidget {
   const FilteredFriendsList({

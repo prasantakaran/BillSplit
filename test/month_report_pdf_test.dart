@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bill_split/features/rooms/data/services/month_report_pdf.dart';
-import 'package:bill_split/features/rooms/domain/models/room_payment.dart';
-import 'package:bill_split/features/rooms/domain/services/month_report.dart';
-import 'package:bill_split/features/rooms/domain/services/payment_ledger.dart';
+import 'package:bill_split/features/rooms/history/data/services/month_report_pdf.dart';
+import 'package:bill_split/features/rooms/history/domain/services/month_report.dart';
+import 'package:bill_split/features/rooms/settlements/domain/models/room_payment.dart';
+import 'package:bill_split/features/rooms/settlements/domain/services/payment_ledger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 

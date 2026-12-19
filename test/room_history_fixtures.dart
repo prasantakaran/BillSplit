@@ -1,7 +1,7 @@
-import 'package:bill_split/features/rooms/domain/models/room_expense.dart';
-import 'package:bill_split/features/rooms/domain/models/room_member.dart';
-import 'package:bill_split/features/rooms/domain/services/month_report.dart';
-import 'package:bill_split/features/rooms/domain/services/monthly_history.dart';
+import 'package:bill_split/features/rooms/expenses/domain/models/room_expense.dart';
+import 'package:bill_split/features/rooms/history/domain/services/month_report.dart';
+import 'package:bill_split/features/rooms/history/domain/services/monthly_history.dart';
+import 'package:bill_split/features/rooms/membership/domain/models/room_member.dart';
 
 final roomMembers = [
   RoomMember(uid: 'a', displayName: 'Asha', joinedAt: DateTime(2023)),

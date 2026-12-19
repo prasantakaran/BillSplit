@@ -1,6 +1,5 @@
+import 'package:bill_split/features/rooms/membership/domain/invite_code_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:bill_split/features/rooms/domain/invite_code_generator.dart';
 
 void main() {
   group('InviteCodeGenerator.generate', () {

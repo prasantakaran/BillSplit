@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import 'package:bill_split/core/theme/app_theme.dart';
-import 'package:bill_split/features/rooms/domain/models/room_cycle.dart';
-import 'package:bill_split/features/rooms/domain/models/room_expense.dart';
-import 'package:bill_split/features/rooms/domain/models/room_payment.dart';
-import 'package:bill_split/features/rooms/domain/repositories/room_cycles_repository.dart';
-import 'package:bill_split/features/rooms/domain/services/payment_ledger.dart';
-import 'package:bill_split/features/rooms/presentation/providers/room_history_state.dart';
-import 'package:bill_split/features/rooms/presentation/screens/month_report_screen.dart';
-import 'package:bill_split/features/rooms/presentation/widgets/cycle_header_card.dart';
-import 'package:bill_split/features/rooms/presentation/widgets/history_style.dart';
-import 'package:bill_split/features/rooms/presentation/widgets/month_summary_card.dart';
-import 'package:bill_split/features/rooms/presentation/widgets/room_history_tab.dart';
+import 'package:bill_split/features/rooms/board/presentation/widgets/cycle_header_card.dart';
+import 'package:bill_split/features/rooms/expenses/domain/models/room_expense.dart';
+import 'package:bill_split/features/rooms/history/presentation/providers/room_history_state.dart';
+import 'package:bill_split/features/rooms/history/presentation/screens/month_report_screen.dart';
+import 'package:bill_split/features/rooms/history/presentation/widgets/month_summary_card.dart';
+import 'package:bill_split/features/rooms/history/presentation/widgets/room_history_tab.dart';
+import 'package:bill_split/features/rooms/settlements/data/mappers/room_cycle_mapper.dart';
+import 'package:bill_split/features/rooms/settlements/domain/models/room_payment.dart';
+import 'package:bill_split/features/rooms/settlements/domain/repositories/room_cycles_repository.dart';
+import 'package:bill_split/features/rooms/settlements/domain/services/payment_ledger.dart';
+import 'package:bill_split/features/rooms/shared/presentation/room_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -74,7 +74,7 @@ void main() {
       roomId: 'room',
       payments: repository.payments.stream,
       cycles: Stream.value([
-        if (closed) RoomCycle.fromMap('2024-01', {'status': 'closed'}),
+        if (closed) RoomCycleMapper.fromMap('2024-01', {'status': 'closed'}),
       ]),
     );
     repository.payments.add([]);
@@ -127,7 +127,7 @@ void main() {
       expect(repository.requests.single.cycleId, '2024-01');
       expect(repository.requests.single.fromUid, 'b');
       expect(onCard('2024-01', 'Partially settled'), findsOneWidget);
-      expect(onCard('2024-01', historyMoney(2975)), findsOneWidget);
+      expect(onCard('2024-01', roomMoney(2975)), findsOneWidget);
       await tester.ensureVisible(clear);
       await tester.pumpAndSettle();
       await tester.tap(clear);
@@ -210,8 +210,8 @@ void main() {
     await render('a', []);
     expect(find.text('Clear'), findsNothing);
     expect(find.text('February 2024'), findsOneWidget);
-    expect(find.text('Spent ${historyMoney(10000)}'), findsOneWidget);
-    expect(find.text(historyMoney(5000)), findsOneWidget);
+    expect(find.text('Spent ${roomMoney(10000)}'), findsOneWidget);
+    expect(find.text(roomMoney(5000)), findsOneWidget);
     expect(tester.getSize(find.byType(CycleHeaderCard)).height, lessThan(90));
     expect(find.text('Basu pays you'), findsOneWidget);
     expect(find.text('To Receive'), findsOneWidget);
@@ -229,8 +229,8 @@ void main() {
     );
     await render('a', [partial]);
     expect(find.textContaining('Basu paid you'), findsOneWidget);
-    expect(find.textContaining(historyMoney(2000)), findsOneWidget);
-    expect(find.text(historyMoney(3000)), findsOneWidget);
+    expect(find.textContaining(roomMoney(2000)), findsOneWidget);
+    expect(find.text(roomMoney(3000)), findsOneWidget);
     expect(find.text('Basu pays you'), findsOneWidget);
     expect(find.text('Clear'), findsNothing);
     final receipt = RoomPayment(
@@ -311,7 +311,7 @@ void main() {
       expect(find.text('Partially settled'), findsOneWidget);
       expect(find.text('Taxi share'), findsOneWidget);
       expect(find.text('RECEIVED'), findsOneWidget);
-      expect(find.text(historyMoney(2999)), findsOneWidget);
+      expect(find.text(roomMoney(2999)), findsOneWidget);
       await tap(tester, 'Clear');
       await tap(tester, 'Confirm received');
       expect(repository.requests.last.expectedCount, 1);

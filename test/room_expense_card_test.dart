@@ -1,8 +1,7 @@
+import 'package:bill_split/features/rooms/expenses/domain/models/room_expense.dart';
+import 'package:bill_split/features/rooms/expenses/presentation/widgets/room_expense_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:bill_split/features/rooms/domain/models/room_expense.dart';
-import 'package:bill_split/features/rooms/presentation/widgets/room_expense_card.dart';
 
 RoomExpense _expense({
   List<RoomExpenseItem> items = const [],

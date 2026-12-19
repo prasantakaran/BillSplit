@@ -1,5 +1,5 @@
 import '../../../../core/utils/currency_formatter.dart';
-import '../../../rooms/domain/money.dart';
+import '../../../rooms/shared/domain/money.dart';
 import '../models/app_notification.dart';
 
 /// Turns an [AppNotification] into the two lines Android shows.
